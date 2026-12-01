@@ -1,0 +1,297 @@
+"""
+Servicio de lógica de negocio para el Dashboard:
+Consultas de métricas generales, métricas por asesor, ranking de ventas, gráficas y embudo comercial (0% Tkinter).
+"""
+from datetime import datetime
+
+
+MESES_ES = [
+    'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun',
+    'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'
+]
+
+
+class DashboardService:
+    def __init__(self, db_manager):
+        self.db = db_manager
+
+    def obtener_datos_dashboard_general(self):
+        activos_row = self.db.fetch_one("SELECT COUNT(*) FROM prospectos WHERE estado NOT IN ('Cerrado', 'Papelera')")
+        historicos_row = self.db.fetch_one("SELECT COUNT(*) FROM prospectos WHERE estado != 'Papelera'")
+        clientes_row = self.db.fetch_one("SELECT COUNT(*) FROM clientes")
+        ventas_row = self.db.fetch_one("SELECT COUNT(*) FROM ventas")
+        ingresos_row = self.db.fetch_one("SELECT SUM(monto) FROM ventas")
+
+        activos = activos_row[0] if activos_row and activos_row[0] else 0
+        historicos = historicos_row[0] if historicos_row and historicos_row[0] else 0
+        clientes = clientes_row[0] if clientes_row and clientes_row[0] else 0
+        ventas = ventas_row[0] if ventas_row and ventas_row[0] else 0
+        ingresos = float(ingresos_row[0]) if ingresos_row and ingresos_row[0] else 0.0
+
+        ventas_vendedores = self.db.fetch_all_dict("""
+            SELECT u.id, u.nombre as vendedor, u.perfil, u.meta_ventas,
+                   COUNT(v.id) as num_ventas, SUM(v.monto) as total
+            FROM usuarios u
+            LEFT JOIN ventas v ON u.id = v.vendedor_id
+            WHERE u.perfil IN ('asesor', 'directivo', 'administrador')
+            GROUP BY u.id
+            ORDER BY total DESC
+        """)
+
+        for v in ventas_vendedores:
+            total = float(v['total']) if v['total'] else 0.0
+            meta = float(v['meta_ventas']) if v['meta_ventas'] else 0.0
+            if meta > 0:
+                pct = round((total / meta) * 100, 1)
+                progreso = f"{pct:.1f}%"
+            elif total > 0 and meta == 0:
+                pct = 100.0
+                progreso = "Sin meta"
+            else:
+                pct = 0.0
+                progreso = "0.0%"
+            v['total_num'] = total
+            v['meta_num'] = meta
+            v['progreso_pct'] = min(pct, 100.0)
+            v['progreso_real'] = pct
+            v['progreso_str'] = progreso
+
+        ultimos_prospectos = self.db.fetch_all_dict("""
+            SELECT p.id, p.nombre, p.apellido_paterno, p.estado, p.tipo_prospecto,
+                   u.nombre as vendedor,
+                   DATE_FORMAT(p.fecha_registro, '%d/%m/%Y') as fecha_fmt,
+                   p.fecha_registro
+            FROM prospectos p
+            LEFT JOIN usuarios u ON p.vendedor_id = u.id
+            WHERE p.estado NOT IN ('Cerrado', 'Papelera')
+            ORDER BY p.id DESC
+            LIMIT 8
+        """)
+
+        return {
+            'metricas': {
+                'activos': activos,
+                'historicos': historicos,
+                'clientes': clientes,
+                'ventas': ventas,
+                'ingresos': ingresos
+            },
+            'ventas_vendedores': ventas_vendedores,
+            'ultimos_prospectos': ultimos_prospectos
+        }
+
+    def _ultimos_6_meses(self):
+        """Genera las llaves YYYY-MM y etiquetas cortas en español de los últimos 6 meses."""
+        ahora = datetime.now()
+        anio = ahora.year
+        mes = ahora.month
+        meses = []
+        for _ in range(6):
+            meses.append((f"{anio:04d}-{mes:02d}", f"{MESES_ES[mes - 1]}"))
+            mes -= 1
+            if mes == 0:
+                mes = 12
+                anio -= 1
+        meses.reverse()
+        return meses
+
+    def obtener_datos_dashboard_admin_web(self):
+        """Devuelve todas las métricas, gráficas, embudo comercial y tablas para el Dashboard Web del Administrador."""
+        base = self.obtener_datos_dashboard_general()
+        metricas = base['metricas']
+        ventas_vendedores = base['ventas_vendedores']
+
+        # 1. Métricas operativas adicionales para el control del administrador
+        papelera_row = self.db.fetch_one("SELECT COUNT(*) FROM prospectos WHERE estado = 'Papelera'")
+        cursos_row = self.db.fetch_one("SELECT COUNT(*) FROM cursos")
+        urgentes_row = self.db.fetch_one("""
+            SELECT COUNT(*) FROM prospectos
+            WHERE estado NOT IN ('Cerrado', 'Papelera')
+              AND proxima_accion IS NOT NULL
+              AND fecha_proxima_accion IS NOT NULL
+              AND DATE(fecha_proxima_accion) <= CURDATE()
+        """)
+        prospectos_mes_row = self.db.fetch_one("""
+            SELECT COUNT(*) FROM prospectos
+            WHERE estado != 'Papelera'
+              AND YEAR(fecha_registro) = YEAR(CURDATE())
+              AND MONTH(fecha_registro) = MONTH(CURDATE())
+        """)
+        ventas_mes_row = self.db.fetch_one("""
+            SELECT COUNT(*), COALESCE(SUM(monto), 0) FROM ventas
+            WHERE YEAR(fecha_venta) = YEAR(CURDATE())
+              AND MONTH(fecha_venta) = MONTH(CURDATE())
+        """)
+
+        metricas['en_papelera'] = papelera_row[0] if papelera_row and papelera_row[0] else 0
+        metricas['total_cursos'] = cursos_row[0] if cursos_row and cursos_row[0] else 0
+        metricas['seguimientos_urgentes'] = urgentes_row[0] if urgentes_row and urgentes_row[0] else 0
+        metricas['prospectos_mes'] = prospectos_mes_row[0] if prospectos_mes_row and prospectos_mes_row[0] else 0
+        metricas['ventas_mes'] = ventas_mes_row[0] if ventas_mes_row and ventas_mes_row[0] else 0
+        metricas['ingresos_mes'] = float(ventas_mes_row[1]) if ventas_mes_row and ventas_mes_row[1] else 0.0
+
+        # Cálculo de Meta Global del Equipo (suma de metas asignadas a los vendedores)
+        meta_global = sum(v['meta_num'] for v in ventas_vendedores)
+        if meta_global > 0:
+            pct_meta_global = round((metricas['ingresos'] / meta_global) * 100, 1)
+        else:
+            pct_meta_global = 0.0
+
+        metricas['meta_global'] = meta_global
+        metricas['pct_meta_global'] = pct_meta_global
+        metricas['pct_meta_barra'] = min(pct_meta_global, 100.0)
+
+        # 2. Gráficas de barras: Últimos 6 meses de Prospectos y Ventas/Ingresos
+        meses_ref = self._ultimos_6_meses()
+        etiquetas_meses = [etiqueta for _, etiqueta in meses_ref]
+
+        prosp_por_mes_rows = self.db.fetch_all_dict("""
+            SELECT DATE_FORMAT(fecha_registro, '%Y-%m') as mes_key, COUNT(*) as total
+            FROM prospectos
+            WHERE estado != 'Papelera' AND fecha_registro IS NOT NULL
+            GROUP BY mes_key
+        """)
+        mapa_prosp = {r['mes_key']: int(r['total']) for r in prosp_por_mes_rows}
+        prospectos_mensuales = [mapa_prosp.get(key, 0) for key, _ in meses_ref]
+
+        ventas_por_mes_rows = self.db.fetch_all_dict("""
+            SELECT DATE_FORMAT(fecha_venta, '%Y-%m') as mes_key,
+                   COUNT(*) as num_ventas,
+                   COALESCE(SUM(monto), 0) as ingresos
+            FROM ventas
+            WHERE fecha_venta IS NOT NULL
+            GROUP BY mes_key
+        """)
+        mapa_ventas = {r['mes_key']: int(r['num_ventas']) for r in ventas_por_mes_rows}
+        mapa_ingresos = {r['mes_key']: round(float(r['ingresos']), 2) for r in ventas_por_mes_rows}
+        ventas_mensuales = [mapa_ventas.get(key, 0) for key, _ in meses_ref]
+        ingresos_mensuales = [mapa_ingresos.get(key, 0.0) for key, _ in meses_ref]
+
+        # 3. Gráfica de Dona: Distribución por Tipo de Prospecto (Afiliado, Asociado, No Asociado, CCIE)
+        tipos_rows = self.db.fetch_all_dict("""
+            SELECT COALESCE(NULLIF(TRIM(tipo_prospecto), ''), 'No Asociado') as tipo, COUNT(*) as total
+            FROM prospectos
+            WHERE estado != 'Papelera'
+            GROUP BY tipo
+            ORDER BY total DESC
+        """)
+        total_tipos = sum(int(r['total']) for r in tipos_rows)
+        tipos_distribucion = []
+        for r in tipos_rows:
+            cant = int(r['total'])
+            pct = round((cant / total_tipos) * 100) if total_tipos > 0 else 0
+            tipos_distribucion.append({
+                'tipo': r['tipo'],
+                'total': cant,
+                'porcentaje': pct
+            })
+
+        # 4. Embudo Comercial (Estados del pipeline)
+        estados_rows = self.db.fetch_all_dict("""
+            SELECT estado, COUNT(*) as total
+            FROM prospectos
+            WHERE estado != 'Papelera'
+            GROUP BY estado
+        """)
+        mapa_estados = {r['estado']: int(r['total']) for r in estados_rows}
+
+        embudo_nuevo = mapa_estados.get('Nuevo', 0)
+        embudo_contactado = mapa_estados.get('Contactado', 0)
+        embudo_seguimiento = mapa_estados.get('En seguimiento', 0)
+        embudo_negociacion = mapa_estados.get('Negociación', 0)
+        embudo_cerrado = mapa_estados.get('Cerrado', 0)
+
+        tasa_conversion = round((embudo_cerrado / metricas['historicos']) * 100, 1) if metricas['historicos'] > 0 else 0.0
+
+        embudo = {
+            'etapas': [
+                {'nombre': 'Nuevos', 'cantidad': embudo_nuevo, 'color': '#103B32'},
+                {'nombre': 'Contactados', 'cantidad': embudo_contactado, 'color': '#20574B'},
+                {'nombre': 'En Seguimiento', 'cantidad': embudo_seguimiento, 'color': '#649474'},
+                {'nombre': 'Negociación', 'cantidad': embudo_negociacion, 'color': '#086B0C'},
+                {'nombre': 'Cerrados (Clientes)', 'cantidad': embudo_cerrado, 'color': '#4CAF50'}
+            ],
+            'tasa_conversion': tasa_conversion,
+            'total_historicos': metricas['historicos']
+        }
+
+        # 5. Top 5 Cursos más vendidos
+        top_cursos = self.db.fetch_all_dict("""
+            SELECT cur.nombre, COUNT(v.id) as num_ventas, COALESCE(SUM(v.monto), 0) as ingresos
+            FROM ventas v
+            JOIN cursos cur ON v.curso_id = cur.id
+            GROUP BY cur.id, cur.nombre
+            ORDER BY num_ventas DESC, ingresos DESC
+            LIMIT 5
+        """)
+        for c in top_cursos:
+            c['ingresos_num'] = float(c['ingresos'] or 0.0)
+
+        return {
+            'metricas': metricas,
+            'ventas_vendedores': ventas_vendedores,
+            'ultimos_prospectos': base['ultimos_prospectos'],
+            'graficas': {
+                'meses': etiquetas_meses,
+                'prospectos_mensuales': prospectos_mensuales,
+                'ventas_mensuales': ventas_mensuales,
+                'ingresos_mensuales': ingresos_mensuales,
+                'tipos': tipos_distribucion,
+                'total_tipos': total_tipos
+            },
+            'embudo': embudo,
+            'top_cursos': top_cursos
+        }
+
+    def obtener_datos_dashboard_asesor(self, vendedor_id):
+        activos_row = self.db.fetch_one(
+            "SELECT COUNT(*) FROM prospectos WHERE vendedor_id = ? AND estado NOT IN ('Cerrado', 'Papelera')",
+            (vendedor_id,)
+        )
+        historicos_row = self.db.fetch_one(
+            "SELECT COUNT(*) FROM prospectos WHERE vendedor_id = ? AND estado != 'Papelera'",
+            (vendedor_id,)
+        )
+        clientes_row = self.db.fetch_one(
+            "SELECT COUNT(*) FROM clientes WHERE vendedor_id = ?",
+            (vendedor_id,)
+        )
+        ventas_row = self.db.fetch_one(
+            "SELECT COUNT(*) FROM ventas WHERE vendedor_id = ?",
+            (vendedor_id,)
+        )
+        ingresos_row = self.db.fetch_one(
+            "SELECT SUM(monto) FROM ventas WHERE vendedor_id = ?",
+            (vendedor_id,)
+        )
+        meta_row = self.db.fetch_one(
+            "SELECT meta_ventas FROM usuarios WHERE id = ?",
+            (vendedor_id,)
+        )
+
+        mis_activos = activos_row[0] if activos_row and activos_row[0] else 0
+        mis_historicos = historicos_row[0] if historicos_row and historicos_row[0] else 0
+        mis_clientes = clientes_row[0] if clientes_row and clientes_row[0] else 0
+        mis_ventas = ventas_row[0] if ventas_row and ventas_row[0] else 0
+        mis_ingresos = float(ingresos_row[0]) if ingresos_row and ingresos_row[0] else 0.0
+        mi_meta = float(meta_row[0]) if meta_row and meta_row[0] else 0.0
+
+        ultimos_prospectos = self.db.fetch_all_dict("""
+            SELECT p.nombre, p.estado, p.fecha_registro
+            FROM prospectos p
+            WHERE p.vendedor_id = ? AND p.estado NOT IN ('Cerrado', 'Papelera')
+            ORDER BY p.id DESC
+            LIMIT 10
+        """, (vendedor_id,))
+
+        return {
+            'metricas': {
+                'activos': mis_activos,
+                'historicos': mis_historicos,
+                'clientes': mis_clientes,
+                'ventas': mis_ventas,
+                'ingresos': mis_ingresos,
+                'meta': mi_meta
+            },
+            'ultimos_prospectos': ultimos_prospectos
+        }

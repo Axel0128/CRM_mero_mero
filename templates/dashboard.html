@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Administrador - CRM CCIE</title>
+    <!-- Bootstrap 5, Bootstrap Icons y Chart.js (para las gráficas interactivas) -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <style>
+        /* ==================== PALETA DE COLORES OFICIAL DEL CRM ==================== */
+        :root {
+            --verde-oscuro: #103B32;
+            --verde-secundario: #20574B;
+            --verde-salvia: #649474;
+            --verde-principal: #086B0C;
+            --verde-claro: #D9F5CE;
+            --verde-pastel: #E7F3E7;
+            --blanco: #FFFFFF;
+            --gris-fondo: #F5F6FA;
+            --gris-bordes: #DFE3E8;
+            --gris-secundario: #62676D;
+            --negro-suave: #11151C;
+            --rojo: #DC2626;
+            --rojo-pastel: #FCE2E2;
+        }
+
+        body {
+            background-color: var(--gris-fondo);
+            color: var(--negro-suave);
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+
+        /* ==================== MENÚ LATERAL ==================== */
+        .sidebar-ccie {
+            width: 230px;
+            min-height: 100vh;
+            background: linear-gradient(180deg, var(--verde-oscuro) 0%, var(--verde-secundario) 100%);
+            flex-shrink: 0;
+        }
+
+        .sidebar-ccie .nav-link {
+            color: var(--blanco);
+            border-radius: 8px;
+            padding: 10px 14px;
+            font-weight: 500;
+            text-decoration: none;
+        }
+
+        .sidebar-ccie .nav-link:hover {
+            background-color: rgba(100, 148, 116, 0.35);
+            color: var(--blanco);
+        }
+
+        .sidebar-ccie .nav-link.active {
+            background-color: var(--verde-salvia);
+            color: var(--blanco);
+            font-weight: 600;
+        }
+
+        /* ==================== TARJETAS Y KPIs ==================== */
+        .card-ccie {
+            background-color: var(--blanco);
+            border: 1px solid var(--gris-bordes);
+            border-radius: 14px;
+            box-shadow: 0 2px 10px rgba(16, 59, 50, 0.04);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .card-kpi:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 18px rgba(16, 59, 50, 0.09);
+        }
+
+        .icono-kpi {
+            width: 46px;
+            height: 46px;
+            border-radius: 11px;
+            background-color: var(--verde-pastel);
+            color: var(--verde-principal);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.35rem;
+            flex-shrink: 0;
+        }
+
+        .icono-kpi-rojo {
+            background-color: var(--rojo-pastel);
+            color: var(--rojo);
+        }
+
+        .numero-kpi {
+            color: var(--verde-principal);
+            font-size: 1.65rem;
+            font-weight: 800;
+            line-height: 1.15;
+        }
+
+        .badge-rol {
+            background-color: var(--verde-claro);
+            color: var(--verde-oscuro);
+            font-weight: 600;
+        }
+
+        .badge-verde {
+            background-color: var(--verde-claro);
+            color: var(--verde-oscuro);
+            font-weight: 600;
+            font-size: 0.76rem;
+            padding: 4px 10px;
+            border-radius: 50px;
+        }
+
+        .badge-pastel {
+            background-color: var(--verde-pastel);
+            color: var(--verde-secundario);
+            font-weight: 600;
+            font-size: 0.76rem;
+            padding: 4px 10px;
+            border-radius: 50px;
+        }
+
+        /* ==================== BOTONES ==================== */
+        .btn-principal {
+            background-color: var(--verde-principal);
+            color: var(--blanco);
+            border: none;
+            font-weight: 600;
+            border-radius: 9px;
+        }
+
+        .btn-principal:hover {
+            background-color: var(--verde-oscuro);
+            color: var(--blanco);
+        }
+
+        .btn-toggle-grafica {
+            font-size: 0.75rem;
+            padding: 3px 10px;
+            border-radius: 50px;
+            border: 1px solid var(--gris-bordes);
+            background-color: var(--blanco);
+            color: var(--gris-secundario);
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .btn-toggle-grafica.activo {
+            background-color: var(--verde-principal);
+            color: var(--blanco);
+            border-color: var(--verde-principal);
+        }
+
+        /* ==================== BARRAS DE PROGRESO ==================== */
+        .progreso-fondo {
+            height: 8px;
+            background-color: var(--verde-pastel);
+            border-radius: 50px;
+            overflow: hidden;
+        }
+
+        .progreso-relleno {
+            height: 100%;
+            background: linear-gradient(90deg, var(--verde-salvia) 0%, var(--verde-principal) 100%);
+            border-radius: 50px;
+            transition: width 0.5s ease;
+        }
+
+        /* ==================== TABLAS ==================== */
+        .tabla-ccie thead th {
+            background-color: var(--verde-pastel);
+            color: var(--verde-oscuro);
+            font-weight: 600;
+            font-size: 0.82rem;
+            border-bottom: 1px solid var(--gris-bordes);
+            padding: 10px 12px;
+        }
+
+        .tabla-ccie tbody td {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--gris-bordes);
+            vertical-align: middle;
+            font-size: 0.87rem;
+        }
+
+        .tabla-ccie tbody tr:hover {
+            background-color: var(--verde-pastel);
+        }
+
+        /* ==================== EMBUDO COMERCIAL (ESTILO IMAGEN) ==================== */
+        .embudo-etapa {
+            color: var(--blanco);
+            border-radius: 10px;
+            padding: 8px 14px;
+            margin: 0 auto 7px auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 600;
+            font-size: 0.86rem;
+            box-shadow: 0 2px 6px rgba(16, 59, 50, 0.1);
+            transition: transform 0.15s ease;
+        }
+
+        .embudo-etapa:hover {
+            transform: scale(1.02);
+        }
+
+        .caja-conversion {
+            background-color: var(--verde-pastel);
+            border: 1px solid var(--verde-claro);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+        }
+
+        /* ==================== CONTENEDOR DE DONA CON NÚMERO AL CENTRO ==================== */
+        .dona-wrapper {
+            position: relative;
+            width: 155px;
+            height: 155px;
+            flex-shrink: 0;
+        }
+
+        .dona-centro {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            pointer-events: none;
+        }
+
+        .punto-leyenda {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+
+        .texto-secundario {
+            color: var(--gris-secundario);
+        }
+    </style>
+</head>
+<body>
+
+<div class="d-flex min-vh-100">
+
+    <!-- ==================== 1. MENÚ LATERAL IZQUIERDO ==================== -->
+    <div class="sidebar-ccie text-white d-flex flex-column p-3">
+        <div class="bg-white rounded-3 p-2 mb-4 text-center">
+            <img src="{{ url_for('static', filename='Logo ccie.jpeg') }}" alt="Logo CCIE"
+                 style="max-width: 135px; height: auto; mix-blend-mode: multiply; filter: contrast(1.06) brightness(1.04);">
+        </div>
+
+        <div class="nav flex-column nav-pills gap-2">
+            <a href="/panel" class="nav-link text-start">Prospectos</a>
+            <a href="#" class="nav-link text-start">Clientes</a>
+            <a href="#" class="nav-link text-start">Ventas</a>
+            <a href="#" class="nav-link text-start">Cursos</a>
+            <a href="#" class="nav-link text-start">Usuarios</a>
+            <a href="/dashboard" class="nav-link active text-start">Dashboard</a>
+            <a href="#" class="nav-link text-start">Clasificaciones</a>
+            <a href="/papelera" class="nav-link text-start">Papelera</a>
+        </div>
+
+        <div class="mt-auto pt-3 border-top border-light border-opacity-25">
+            <a href="/logout" class="btn btn-outline-light btn-sm w-100">Cerrar Sesión</a>
+        </div>
+    </div>
+
+    <!-- ==================== 2. CONTENIDO PRINCIPAL DERECHO ==================== -->
+    <div class="flex-grow-1 d-flex flex-column" style="min-width: 0;">
+
+        <!-- Barra superior blanca con saludo, reloj en vivo y perfil -->
+        <div class="bg-white border-bottom px-4 py-2 d-flex justify-content-between align-items-center"
+             style="border-color: var(--gris-bordes) !important;">
+            <div>
+                <h5 class="mb-0 fw-bold">¡Hola, {{ user.nombre }}!</h5>
+                <small class="texto-secundario">Control general del CRM CCIE</small>
+            </div>
+
+            <div class="d-flex align-items-center gap-4">
+                <!-- Reloj y fecha en vivo como en la referencia -->
+                <div class="d-none d-md-flex align-items-center gap-2 texto-secundario small">
+                    <i class="bi bi-clock fs-5" style="color: var(--verde-secundario);"></i>
+                    <div>
+                        <div class="fw-bold" id="relojHora" style="color: var(--negro-suave);">--:--</div>
+                        <div id="relojFecha" style="font-size: 0.76rem;">Cargando fecha...</div>
+                    </div>
+                </div>
+
+                <div class="text-end">
+                    <div class="fw-semibold small">{{ user.email }}</div>
+                    <span class="badge badge-rol text-uppercase">{{ user.perfil }}</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Cuerpo del Dashboard -->
+        <div class="p-3 px-4 flex-grow-1">
+
+            <!-- Breadcrumb + Título + Botón Definir Meta General -->
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="icono-kpi">
+                        <i class="bi bi-bar-chart-line"></i>
+                    </div>
+                    <div>
+                        <div class="small texto-secundario">
+                            <a href="/panel" class="text-decoration-none texto-secundario">Inicio</a>
+                            <span class="mx-1">&gt;</span>
+                            <span class="fw-semibold" style="color: var(--negro-suave);">Dashboard</span>
+                        </div>
+                        <h4 class="mb-0 fw-bold">Dashboard de Control</h4>
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <a href="/dashboard" class="btn btn-sm btn-light border rounded-3 px-3 d-flex align-items-center gap-1">
+                        <i class="bi bi-arrow-clockwise"></i> Actualizar
+                    </a>
+                    <button type="button" class="btn btn-sm btn-principal px-3 d-flex align-items-center gap-2"
+                            data-bs-toggle="modal" data-bs-target="#modalMetaGeneral">
+                        <i class="bi bi-bullseye"></i> Definir Meta General
+                    </button>
+                </div>
+            </div>
+
+            <!-- Alertas flash (ej. al guardar la meta general) -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, msg in messages %}
+                        <div class="alert alert-{{ category if category in ['success', 'danger'] else 'info' }} alert-dismissible fade show py-2 mb-3" role="alert">
+                            {{ msg }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+
+            <!-- ==================== FILA 1: 4 TARJETAS KPI PRINCIPALES ==================== -->
+            <div class="row g-3 mb-3">
+                <!-- KPI 1: Prospectos Activos -->
+                <div class="col-sm-6 col-xl-3">
+                    <div class="card-ccie card-kpi p-3 d-flex align-items-center gap-3 h-100">
+                        <div class="icono-kpi">
+                            <i class="bi bi-people"></i>
+                        </div>
+                        <div>
+                            <div class="small fw-semibold texto-secundario">Prospectos Activos</div>
+                            <div class="numero-kpi">{{ datos.metricas.activos }}</div>
+                            <div class="texto-secundario" style="font-size: 0.76rem;">
+                                {{ datos.metricas.historicos }} históricos · {{ datos.metricas.prospectos_mes }} este mes
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPI 2: Ventas Totales -->
+                <div class="col-sm-6 col-xl-3">
+                    <div class="card-ccie card-kpi p-3 d-flex align-items-center gap-3 h-100">
+                        <div class="icono-kpi">
+                            <i class="bi bi-bag-check"></i>
+                        </div>
+                        <div>
+                            <div class="small fw-semibold texto-secundario">Ventas Registradas</div>
+                            <div class="numero-kpi">{{ datos.metricas.ventas }}</div>
+                            <div class="texto-secundario" style="font-size: 0.76rem;">
+                                {{ datos.metricas.ventas_mes }} este mes · {{ datos.metricas.clientes }} clientes
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPI 3: Ingresos Totales -->
+                <div class="col-sm-6 col-xl-3">
+                    <div class="card-ccie card-kpi p-3 d-flex align-items-center gap-3 h-100">
+                        <div class="icono-kpi">
+                            <i class="bi bi-cash-stack"></i>
+                        </div>
+                        <div>
+                            <div class="small fw-semibold texto-secundario">Ingresos Totales</div>
+                            <div class="numero-kpi" style="font-size: 1.45rem;">
+                                ${{ "{:,.2f}".format(datos.metricas.ingresos) }}
+                            </div>
+                            <div class="texto-secundario" style="font-size: 0.76rem;">
+                                Este mes: ${{ "{:,.2f}".format(datos.metricas.ingresos_mes) }} MXN
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KPI 4: Avance de Meta Global (con barra de progreso igual a la foto) -->
+                <div class="col-sm-6 col-xl-3">
+                    <div class="card-ccie card-kpi p-3 d-flex align-items-center gap-3 h-100">
+                        <div class="icono-kpi">
+                            <i class="bi bi-bullseye"></i>
+                        </div>
+                        <div class="flex-grow-1">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="small fw-semibold texto-secundario">Meta Global</span>
+                                <span class="small fw-bold" style="color: var(--verde-oscuro);">
+                                    ${{ "{:,.0f}".format(datos.metricas.meta_global) }}
+                                </span>
+                            </div>
+                            <div class="numero-kpi">{{ datos.metricas.pct_meta_global }}%</div>
+                            <div class="progreso-fondo mt-1">
+                                <div class="progreso-relleno" style="width: {{ datos.metricas.pct_meta_barra }}%;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== FILA 2: 3 GRÁFICAS INTERACTIVAS (Chart.js) ==================== -->
+            <div class="row g-3 mb-3">
+
+                <!-- GRÁFICA 1: Prospectos mensuales (últimos 6 meses) -->
+                <div class="col-lg-4">
+                    <div class="card-ccie p-3 h-100 d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h6 class="fw-bold mb-0 d-flex align-items-center gap-2">
+                                <i class="bi bi-bar-chart" style="color: var(--verde-principal);"></i>
+                                Prospectos mensuales
+                            </h6>
+                            <span class="badge-pastel">Últimos 6 meses</span>
+                        </div>
+                        <div class="flex-grow-1" style="min-height: 205px; position: relative;">
+                            <canvas id="graficaProspectos"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- GRÁFICA 2: Ventas / Ingresos mensuales (Interactiva con botón de cambio) -->
+                <div class="col-lg-4">
+                    <div class="card-ccie p-3 h-100 d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h6 class="fw-bold mb-0 d-flex align-items-center gap-2">
+                                <i class="bi bi-graph-up-arrow" style="color: var(--verde-principal);"></i>
+                                <span id="tituloGraficaVentas">Ventas mensuales</span>
+                            </h6>
+                            <div class="d-flex gap-1">
+                                <button type="button" id="btnModoCantidad" class="btn-toggle-grafica activo" onclick="cambiarModoVentas('cantidad')">
+                                    Cantidad
+                                </button>
+                                <button type="button" id="btnModoIngresos" class="btn-toggle-grafica" onclick="cambiarModoVentas('ingresos')">
+                                    Ingresos $
+                                </button>
+                            </div>
+                        </div>
+                        <div class="flex-grow-1" style="min-height: 205px; position: relative;">
+                            <canvas id="graficaVentas"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- GRÁFICA 3: Distribución por Tipo de Prospecto (Dona con centro numérico) -->
+                <div class="col-lg-4">
+                    <div class="card-ccie p-3 h-100 d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h6 class="fw-bold mb-0 d-flex align-items-center gap-2">
+                                <i class="bi bi-pie-chart" style="color: var(--verde-principal);"></i>
+                                Tipo de prospectos
+                            </h6>
+                            <span class="badge-pastel">AMPI / CCIE</span>
+                        </div>
+
+                        <div class="d-flex align-items-center justify-content-around gap-3 flex-grow-1 py-1">
+                            <div class="dona-wrapper">
+                                <canvas id="graficaTipos"></canvas>
+                                <div class="dona-centro">
+                                    <div class="fw-extrabold fs-4 lh-1" style="color: var(--verde-oscuro); font-weight: 800;">
+                                        {{ datos.graficas.total_tipos }}
+                                    </div>
+                                    <div class="texto-secundario" style="font-size: 0.72rem;">Prospectos</div>
+                                </div>
+                            </div>
+
+                            <!-- Leyenda lateral dinámica con cantidades y porcentajes -->
+                            <div class="d-flex flex-column gap-2" id="leyendaTipos" style="font-size: 0.82rem;">
+                                {% for t in datos.graficas.tipos %}
+                                <div class="d-flex align-items-center gap-2">
+                                    <span class="punto-leyenda" data-idx="{{ loop.index0 }}"></span>
+                                    <span>
+                                        <strong>{{ t.tipo }}:</strong> {{ t.total }} ({{ t.porcentaje }}%)
+                                    </span>
+                                </div>
+                                {% else %}
+                                <div class="texto-secundario small">Sin prospectos registrados</div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- ==================== FILA 3: RENDIMIENTO POR VENDEDOR + EMBUDO COMERCIAL ==================== -->
+            <div class="row g-3 mb-3">
+
+                <!-- PANEL IZQUIERDO: Ranking de Ventas y Metas por Vendedor -->
+                <div class="col-lg-7">
+                    <div class="card-ccie p-3 h-100 d-flex flex-column">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <div>
+                                <h6 class="fw-bold mb-0 d-flex align-items-center gap-2">
+                                    <i class="bi bi-trophy" style="color: var(--verde-principal);"></i>
+                                    Ventas y Metas por Vendedor
+                                </h6>
+                                <small class="texto-secundario">Desempeño individual frente a la meta asignada</small>
+                            </div>
+                            <input type="text" id="buscarVendedor" class="form-control form-control-sm rounded-pill px-3"
+                                   style="width: 210px;" placeholder="Filtrar vendedor..." onkeyup="filtrarVendedores()">
+                        </div>
+
+                        <div class="table-responsive flex-grow-1">
+                            <table class="table tabla-ccie mb-0" id="tablaVendedores">
+                                <thead>
+                                    <tr>
+                                        <th>Vendedor</th>
+                                        <th class="text-center">Ventas</th>
+                                        <th class="text-end">Total Vendido</th>
+                                        <th class="text-end">Meta</th>
+                                        <th style="width: 170px;">Progreso</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for v in datos.ventas_vendedores %}
+                                    <tr>
+                                        <td>
+                                            <div class="fw-semibold">{{ v.vendedor }}</div>
+                                            <div class="texto-secundario text-capitalize" style="font-size: 0.74rem;">
+                                                {{ v.perfil }}
+                                            </div>
+                                        </td>
+                                        <td class="text-center fw-bold">{{ v.num_ventas }}</td>
+                                        <td class="text-end fw-bold" style="color: var(--verde-principal);">
+                                            ${{ "{:,.2f}".format(v.total_num) }}
+                                        </td>
+                                        <td class="text-end texto-secundario">
+                                            ${{ "{:,.2f}".format(v.meta_num) }}
+                                        </td>
+                                        <td>
+                                            <div class="d-flex justify-content-between small mb-1">
+                                                <span class="fw-semibold">{{ v.progreso_str }}</span>
+                                            </div>
+                                            <div class="progreso-fondo">
+                                                <div class="progreso-relleno" style="width: {{ v.progreso_pct }}%;"></div>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                    {% else %}
+                                    <tr>
+                                        <td colspan="5" class="text-center py-4 texto-secundario">
+                                            No hay vendedores registrados todavía.
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PANEL DERECHO: Embudo Comercial (Pipeline real de estados) -->
+                <div class="col-lg-5">
+                    <div class="card-ccie p-3 h-100 d-flex flex-column justify-content-between">
+                        <div>
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h6 class="fw-bold mb-0 d-flex align-items-center gap-2">
+                                    <i class="bi bi-funnel" style="color: var(--verde-principal);"></i>
+                                    Embudo Comercial
+                                </h6>
+                                <span class="badge-verde">
+                                    Conversión: {{ datos.embudo.tasa_conversion }}%
+                                </span>
+                            </div>
+
+                            <div class="row align-items-center g-3">
+                                <!-- Escalones del embudo -->
+                                <div class="col-sm-7">
+                                    {% set anchos = [100, 90, 80, 70, 60] %}
+                                    {% for etapa in datos.embudo.etapas %}
+                                    <div class="embudo-etapa"
+                                         style="width: {{ anchos[loop.index0] }}%; background-color: {{ etapa.color }};">
+                                        <span>{{ etapa.nombre }}</span>
+                                        <span class="badge bg-white bg-opacity-25 text-white rounded-pill">
+                                            {{ etapa.cantidad }}
+                                        </span>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+
+                                <!-- Tarjeta de índice de conversión -->
+                                <div class="col-sm-5">
+                                    <div class="caja-conversion">
+                                        <i class="bi bi-bullseye fs-2 mb-1 d-block" style="color: var(--verde-principal);"></i>
+                                        <div class="numero-kpi">{{ datos.embudo.tasa_conversion }}%</div>
+                                        <div class="small texto-secundario mt-1">
+                                            Conversión total de prospecto a cliente
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Top Cursos Más Vendidos compacto abajo del embudo -->
+                        <div class="mt-3 pt-3 border-top" style="border-color: var(--gris-bordes) !important;">
+                            <div class="small fw-bold mb-2 d-flex align-items-center gap-2" style="color: var(--verde-oscuro);">
+                                <i class="bi bi-journal-check"></i> Top Cursos Más Vendidos
+                            </div>
+                            {% if datos.top_cursos %}
+                                <div class="d-flex flex-column gap-1">
+                                    {% for c in datos.top_cursos[:3] %}
+                                    <div class="d-flex justify-content-between align-items-center small py-1 px-2 rounded-2"
+                                         style="background-color: var(--gris-fondo);">
+                                        <span class="text-truncate me-2 fw-medium" title="{{ c.nombre }}">{{ c.nombre }}</span>
+                                        <span class="badge-verde text-nowrap">{{ c.num_ventas }} vta(s)</span>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <div class="small texto-secundario">Aún no se registran ventas de cursos.</div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- ==================== FILA 4: ÚLTIMOS PROSPECTOS ACTIVOS + RESUMEN OPERATIVO ==================== -->
+            <div class="row g-3 mb-3">
+                <div class="col-12">
+                    <div class="card-ccie p-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h6 class="fw-bold mb-0 d-flex align-items-center gap-2">
+                                <i class="bi bi-person-lines-fill" style="color: var(--verde-principal);"></i>
+                                Últimos Prospectos Activos
+                            </h6>
+                            <a href="/panel" class="btn btn-sm btn-light border rounded-pill px-3 small">
+                                Ver todos en Prospectos
+                            </a>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table class="table tabla-ccie mb-0">
+                                <thead>
+                                    <tr>
+                                        <th>Prospecto</th>
+                                        <th>Tipo</th>
+                                        <th>Estado</th>
+                                        <th>Vendedor Asignado</th>
+                                        <th>Fecha Registro</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for p in datos.ultimos_prospectos %}
+                                    <tr>
+                                        <td class="fw-semibold">
+                                            {{ p.nombre }} {{ p.apellido_paterno or '' }}
+                                        </td>
+                                        <td>
+                                            <span class="badge-pastel">{{ p.tipo_prospecto or 'No Asociado' }}</span>
+                                        </td>
+                                        <td>
+                                            <span class="badge-verde">{{ p.estado }}</span>
+                                        </td>
+                                        <td>{{ p.vendedor or 'Sin asignar' }}</td>
+                                        <td class="texto-secundario small">{{ p.fecha_fmt or '' }}</td>
+                                    </tr>
+                                    {% else %}
+                                    <tr>
+                                        <td colspan="5" class="text-center py-3 texto-secundario">
+                                            No hay prospectos activos recientes.
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== FILA 5: RESUMEN GENERAL OPERATIVO (COMO LA BARRA INFERIOR DE LA FOTO) ==================== -->
+            <div class="card-ccie p-3">
+                <div class="small fw-bold mb-2 d-flex align-items-center gap-2" style="color: var(--verde-oscuro);">
+                    <i class="bi bi-list-check"></i> Resumen Operativo del Sistema
+                </div>
+                <div class="row g-3">
+                    <div class="col-6 col-md-3">
+                        <div class="p-2 px-3 rounded-3 d-flex align-items-center gap-3" style="background-color: var(--gris-fondo);">
+                            <div class="icono-kpi" style="width: 40px; height: 40px; font-size: 1.15rem;">
+                                <i class="bi bi-person-check"></i>
+                            </div>
+                            <div>
+                                <div class="fw-bold fs-5 lh-1" style="color: var(--verde-principal);">{{ datos.metricas.clientes }}</div>
+                                <div class="texto-secundario" style="font-size: 0.78rem;">Clientes activos</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-6 col-md-3">
+                        <div class="p-2 px-3 rounded-3 d-flex align-items-center gap-3" style="background-color: var(--gris-fondo);">
+                            <div class="icono-kpi" style="width: 40px; height: 40px; font-size: 1.15rem;">
+                                <i class="bi bi-book"></i>
+                            </div>
+                            <div>
+                                <div class="fw-bold fs-5 lh-1" style="color: var(--verde-principal);">{{ datos.metricas.total_cursos }}</div>
+                                <div class="texto-secundario" style="font-size: 0.78rem;">Cursos en catálogo</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-6 col-md-3">
+                        <div class="p-2 px-3 rounded-3 d-flex align-items-center gap-3" style="background-color: var(--gris-fondo);">
+                            <div class="icono-kpi" style="width: 40px; height: 40px; font-size: 1.15rem;">
+                                <i class="bi bi-calendar-check"></i>
+                            </div>
+                            <div>
+                                <div class="fw-bold fs-5 lh-1" style="color: var(--verde-principal);">{{ datos.metricas.seguimientos_urgentes }}</div>
+                                <div class="texto-secundario" style="font-size: 0.78rem;">Seguimientos hoy/vencidos</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-6 col-md-3">
+                        <a href="/papelera" class="text-decoration-none">
+                            <div class="p-2 px-3 rounded-3 d-flex align-items-center gap-3" style="background-color: var(--rojo-pastel);">
+                                <div class="icono-kpi icono-kpi-rojo" style="width: 40px; height: 40px; font-size: 1.15rem; background-color: var(--blanco);">
+                                    <i class="bi bi-trash3"></i>
+                                </div>
+                                <div>
+                                    <div class="fw-bold fs-5 lh-1" style="color: var(--rojo);">{{ datos.metricas.en_papelera }}</div>
+                                    <div style="font-size: 0.78rem; color: var(--rojo); font-weight: 600;">En Papelera (Auditar)</div>
+                                </div>
+                            </div>
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+</div>
+
+<!-- ==================== MODAL DEFINIR META GENERAL ==================== -->
+<div class="modal fade" id="modalMetaGeneral" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="POST" action="/dashboard/meta" class="modal-content border-0 shadow" style="border-radius: 14px;">
+            <div class="modal-header border-bottom" style="border-color: var(--gris-bordes) !important;">
+                <h5 class="modal-title fw-bold" style="color: var(--verde-oscuro);">
+                    Definir Meta General
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small texto-secundario mb-3">
+                    Establece el monto de la meta de ventas que se aplicará a <strong>todos los vendedores</strong> del equipo.
+                </p>
+                <div class="mb-2">
+                    <label for="inputMeta" class="form-label small fw-bold">Monto de la meta general ($ MXN):</label>
+                    <input type="number" step="0.01" min="0" id="inputMeta" name="meta_ventas"
+                           class="form-control form-control-lg" value="{{ meta_actual }}" required>
+                </div>
+            </div>
+            <div class="modal-footer border-top" style="border-color: var(--gris-bordes) !important;">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-principal px-4">Guardar Meta</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // ==================== 1. RELOJ Y FECHA EN VIVO EN LA BARRA SUPERIOR ====================
+    function actualizarReloj() {
+        const ahora = new Date();
+        const horaTexto = ahora.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: true });
+        const fechaTexto = ahora.toLocaleDateString('es-MX', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+        document.getElementById('relojHora').textContent = horaTexto;
+        document.getElementById('relojFecha').textContent = fechaTexto.charAt(0).toUpperCase() + fechaTexto.slice(1);
+    }
+    actualizarReloj();
+    setInterval(actualizarReloj, 30000);
+
+    // ==================== 2. DATOS REALES DESDE FLASK PARA LAS GRÁFICAS ====================
+    const mesesLabels = {{ datos.graficas.meses | tojson }};
+    const prospectosData = {{ datos.graficas.prospectos_mensuales | tojson }};
+    const ventasCantidadData = {{ datos.graficas.ventas_mensuales | tojson }};
+    const ventasIngresosData = {{ datos.graficas.ingresos_mensuales | tojson }};
+    const tiposLabels = {{ datos.graficas.tipos | map(attribute='tipo') | list | tojson }};
+    const tiposValues = {{ datos.graficas.tipos | map(attribute='total') | list | tojson }};
+
+    // Colores progresivos en verde para las barras (el último mes resalta en verde principal #086B0C)
+    const coloresBarras = ['#C8E6C9', '#B2DFB5', '#95CE9A', '#75BA7B', '#649474', '#086B0C'];
+    const coloresDona = ['#103B32', '#086B0C', '#649474', '#A5D6A7', '#20574B'];
+
+    // Asignamos el mismo color a los puntitos de la leyenda de la dona
+    document.querySelectorAll('.punto-leyenda').forEach(el => {
+        const idx = parseInt(el.dataset.idx, 10);
+        el.style.backgroundColor = coloresDona[idx % coloresDona.length];
+    });
+
+    // ==================== 3. GRÁFICA DE BARRAS: PROSPECTOS MENSUALES ====================
+    new Chart(document.getElementById('graficaProspectos'), {
+        type: 'bar',
+        data: {
+            labels: mesesLabels,
+            datasets: [{
+                label: 'Prospectos',
+                data: prospectosData,
+                backgroundColor: coloresBarras,
+                borderRadius: 6,
+                barPercentage: 0.68
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: '#103B32',
+                    padding: 10,
+                    cornerRadius: 8
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: { precision: 0, color: '#62676D' },
+                    grid: { color: '#EEF0F4' }
+                },
+                x: {
+                    ticks: { color: '#11151C', font: { weight: '600' } },
+                    grid: { display: false }
+                }
+            }
+        }
+    });
+
+    // ==================== 4. GRÁFICA DE BARRAS DINÁMICA: VENTAS / INGRESOS ====================
+    const chartVentas = new Chart(document.getElementById('graficaVentas'), {
+        type: 'bar',
+        data: {
+            labels: mesesLabels,
+            datasets: [{
+                label: 'Ventas',
+                data: ventasCantidadData,
+                backgroundColor: coloresBarras,
+                borderRadius: 6,
+                barPercentage: 0.68
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: '#103B32',
+                    padding: 10,
+                    cornerRadius: 8,
+                    callbacks: {
+                        label: function(ctx) {
+                            if (ctx.dataset.label === 'Ingresos ($)') {
+                                return ' $' + Number(ctx.raw).toLocaleString('es-MX', { minimumFractionDigits: 2 });
+                            }
+                            return ' ' + ctx.raw + ' venta(s)';
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: { precision: 0, color: '#62676D' },
+                    grid: { color: '#EEF0F4' }
+                },
+                x: {
+                    ticks: { color: '#11151C', font: { weight: '600' } },
+                    grid: { display: false }
+                }
+            }
+        }
+    });
+
+    // Cambia entre cantidad de ventas e ingresos en pesos sin recargar la página
+    function cambiarModoVentas(modo) {
+        const btnCant = document.getElementById('btnModoCantidad');
+        const btnIng = document.getElementById('btnModoIngresos');
+        const titulo = document.getElementById('tituloGraficaVentas');
+
+        if (modo === 'ingresos') {
+            chartVentas.data.datasets[0].data = ventasIngresosData;
+            chartVentas.data.datasets[0].label = 'Ingresos ($)';
+            titulo.textContent = 'Ingresos mensuales';
+            btnIng.classList.add('activo');
+            btnCant.classList.remove('activo');
+        } else {
+            chartVentas.data.datasets[0].data = ventasCantidadData;
+            chartVentas.data.datasets[0].label = 'Ventas';
+            titulo.textContent = 'Ventas mensuales';
+            btnCant.classList.add('activo');
+            btnIng.classList.remove('activo');
+        }
+        chartVentas.update();
+    }
+
+    // ==================== 5. GRÁFICA DE DONA: TIPO DE PROSPECTOS ====================
+    new Chart(document.getElementById('graficaTipos'), {
+        type: 'doughnut',
+        data: {
+            labels: tiposLabels.length ? tiposLabels : ['Sin datos'],
+            datasets: [{
+                data: tiposValues.length ? tiposValues : [1],
+                backgroundColor: tiposValues.length ? coloresDona : ['#DFE3E8'],
+                borderWidth: 2,
+                borderColor: '#FFFFFF',
+                hoverOffset: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '66%',
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    enabled: tiposValues.length > 0,
+                    backgroundColor: '#103B32',
+                    padding: 10,
+                    cornerRadius: 8
+                }
+            }
+        }
+    });
+
+    // ==================== 6. FILTRO RÁPIDO DE VENDEDORES ====================
+    function filtrarVendedores() {
+        const filtro = document.getElementById('buscarVendedor').value.toLowerCase();
+        const filas = document.querySelectorAll('#tablaVendedores tbody tr');
+        filas.forEach(fila => {
+            if (fila.cells.length < 2) return;
+            fila.style.display = fila.innerText.toLowerCase().includes(filtro) ? '' : 'none';
+        });
+    }
+</script>
+</body>
+</html>
