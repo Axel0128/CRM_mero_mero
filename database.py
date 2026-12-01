@@ -249,7 +249,15 @@ class DatabaseManager:
                 "ALTER TABLE prospectos ADD COLUMN motivo_papelera TEXT DEFAULT NULL",
                 "ALTER TABLE prospectos ADD COLUMN estado_anterior VARCHAR(50) DEFAULT 'Nuevo'",
                 "ALTER TABLE prospectos ADD COLUMN proxima_accion VARCHAR(100) DEFAULT NULL",
-                "ALTER TABLE prospectos ADD COLUMN fecha_proxima_accion DATETIME DEFAULT NULL"
+                "ALTER TABLE prospectos ADD COLUMN fecha_proxima_accion DATETIME DEFAULT NULL",
+                "ALTER TABLE cursos ADD COLUMN modalidad VARCHAR(50) DEFAULT 'Virtual'",
+                "ALTER TABLE cursos ADD COLUMN estatus VARCHAR(50) DEFAULT 'En venta'",
+                "ALTER TABLE cursos ADD COLUMN cupo_minimo INT DEFAULT 15",
+                "ALTER TABLE cursos ADD COLUMN temario TEXT DEFAULT NULL",
+                "ALTER TABLE cursos ADD COLUMN banner_archivo VARCHAR(255) DEFAULT NULL",
+                "ALTER TABLE usuarios ADD COLUMN tipo_licencia VARCHAR(100) DEFAULT 'Anual Pro'",
+                "ALTER TABLE usuarios ADD COLUMN vigencia_licencia DATE DEFAULT NULL",
+                "ALTER TABLE usuarios ADD COLUMN estado_acceso VARCHAR(30) DEFAULT 'Activa'"
             ]
             for parche in parches:
                 try:

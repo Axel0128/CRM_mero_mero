@@ -1,0 +1,308 @@
+{% extends "base.html" %}
+{% block title %}Accesos y Usuarios - CRM CCIE{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/accesos.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="crm-breadcrumb">
+    <a href="/panel" class="text-decoration-none text-reset"><i class="bi bi-house-door"></i></a>
+    <span>&gt;</span>
+    <span>Administración</span>
+    <span>&gt;</span>
+    <span class="current">Accesos y licencias</span>
+</div>
+
+<div class="page-header-row">
+    <div class="page-title">
+        <i class="bi bi-shield-lock"></i>
+        <h2>Administración de accesos y licencias</h2>
+    </div>
+    <span class="license-summary-pill">{{ activos_count }} activo(s) de {{ total_usuarios }} usuario(s)</span>
+</div>
+
+<!-- Alertas flash -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, msg in messages %}
+            <div class="alert alert-{{ category if category in ['success', 'danger'] else 'info' }} alert-dismissible fade show py-2 mb-3" role="alert">
+                {{ msg }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+{% endwith %}
+
+<!-- CUADRÍCULA PRINCIPAL: FORMULARIO DE ALTA/EDICIÓN + TABLA CON FILTROS -->
+<div class="admin-grid">
+
+    <!-- Columna izquierda: Otorgar nuevo acceso o editar usuario existente -->
+    <article class="crm-card">
+        <div class="crm-card-header">
+            <div class="card-title-group">
+                <span class="icon-circle"><i class="bi bi-person-plus"></i></span>
+                <h3 id="titulo-form-usuario">Otorgar nuevo acceso</h3>
+            </div>
+            <button type="button" id="btn-cancelar-edicion" class="btn btn-sm btn-light border" hidden onclick="resetFormUsuario()">
+                Cancelar edición
+            </button>
+        </div>
+
+        <form class="access-form" id="form-usuario" method="POST" action="/usuarios/guardar">
+            <input type="hidden" name="usuario_id" id="usuario-edit-id" value="">
+
+            <div class="crm-form-group">
+                <label for="usuario-nombre">Nombre completo *</label>
+                <input type="text" name="nombre" id="usuario-nombre" placeholder="Ej. Valeria Mendoza Ortiz" required>
+            </div>
+
+            <div class="crm-form-group">
+                <label for="usuario-correo">Correo institucional *</label>
+                <input type="email" name="email" id="usuario-correo" placeholder="valeria.mendoza@ccie.com" required>
+            </div>
+
+            <div class="crm-form-group">
+                <label for="usuario-contrasena" id="label-contrasena">Contraseña de acceso *</label>
+                <div class="position-relative">
+                    <input type="password" name="contrasena" id="usuario-contrasena" class="w-100 pe-5" placeholder="••••••••" required>
+                    <button type="button" class="btn btn-link position-absolute top-50 end-0 translate-middle-y text-secondary pe-2"
+                            onclick="togglePassUsuario()" title="Mostrar / ocultar contraseña">
+                        <i class="bi bi-eye" id="icono-ojito-usuario"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="form-row-2">
+                <div class="crm-form-group">
+                    <label for="usuario-rol">Rol / Perfil de acceso *</label>
+                    <select name="perfil" id="usuario-rol" required>
+                        <option value="asesor" selected>Asesor</option>
+                        <option value="directivo">Directivo</option>
+                        <option value="administrador">Administrador</option>
+                    </select>
+                </div>
+
+                <div class="crm-form-group">
+                    <label for="licencia-tipo">Tipo de licencia *</label>
+                    <select name="tipo_licencia" id="licencia-tipo" required>
+                        <option value="Anual Pro" selected>Anual Pro</option>
+                        <option value="Mensual Estándar">Mensual Estándar</option>
+                        <option value="Corporativa">Corporativa</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-row-2">
+                <div class="crm-form-group">
+                    <label for="licencia-vencimiento">Vigencia hasta</label>
+                    <input type="date" name="vigencia_licencia" id="licencia-vencimiento" value="2027-12-31">
+                </div>
+
+                <div class="crm-form-group">
+                    <label for="acceso-estado">Estado de licencia</label>
+                    <select name="estado_acceso" id="acceso-estado">
+                        <option value="Activa" selected>Activa</option>
+                        <option value="Suspendida">Suspendida</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="permissions-preview">
+                <span class="perm-title">Permisos incluidos según rol en el CRM</span>
+                <ul class="perm-list">
+                    <li><strong>Asesor:</strong> Gestiona sus propios prospectos, seguimientos, clientes y ventas.</li>
+                    <li><strong>Directivo:</strong> Acceso a prospectos, clientes, ventas, clasificaciones y dashboard global.</li>
+                    <li><strong>Administrador:</strong> Control total, cursos, metas, usuarios/accesos y auditoría de papelera.</li>
+                </ul>
+            </div>
+
+            <button type="submit" id="btn-guardar-usuario" class="btn-primary-green w-100 mt-1">
+                Asignar licencia y acceso
+            </button>
+        </form>
+    </article>
+
+    <!-- Columna derecha: Tabla real de usuarios con filtros por rol -->
+    <article class="crm-card table-card">
+        <div class="table-top-bar">
+            <div class="card-title-group">
+                <span class="icon-circle"><i class="bi bi-check-lg"></i></span>
+                <h3>Usuarios y licencias otorgadas</h3>
+            </div>
+            <span class="counter-tag" id="total-accesos-tag">{{ total_usuarios }} registros visibles</span>
+        </div>
+
+        <!-- Barra de filtros por rol -->
+        <div class="filter-bar" role="group">
+            <span class="filter-label">Filtrar por rol:</span>
+            <div class="filter-pills">
+                <button type="button" class="filter-btn active" onclick="filtrarPorRol('Todos', this)">Todos</button>
+                <button type="button" class="filter-btn" onclick="filtrarPorRol('administrador', this)">Administrador</button>
+                <button type="button" class="filter-btn" onclick="filtrarPorRol('directivo', this)">Directivo</button>
+                <button type="button" class="filter-btn" onclick="filtrarPorRol('asesor', this)">Asesor</button>
+            </div>
+        </div>
+
+        <div class="table-wrapper">
+            <table class="access-table">
+                <thead>
+                    <tr>
+                        <th>Usuario</th>
+                        <th>Rol</th>
+                        <th>Licencia</th>
+                        <th>Vigencia</th>
+                        <th>Estado</th>
+                        <th class="col-right">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="access-table-body">
+                    {% for u in usuarios %}
+                    <tr data-rol="{{ u.perfil }}"
+                        data-id="{{ u.id }}"
+                        data-nombre="{{ u.nombre }}"
+                        data-email="{{ u.email }}"
+                        data-perfil="{{ u.perfil }}"
+                        data-licencia="{{ u.tipo_licencia }}"
+                        data-vigencia="{{ u.vigencia_iso or '' }}"
+                        data-estado="{{ u.estado_acceso }}">
+                        <td>
+                            <div class="user-cell">
+                                <span class="avatar-sm">{{ u.iniciales }}</span>
+                                <div>
+                                    <strong>{{ u.nombre }}</strong>
+                                    <span class="sub-text">{{ u.email }}</span>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="role-chip role-{{ u.perfil }} text-capitalize">{{ u.perfil }}</span>
+                        </td>
+                        <td>
+                            <span class="license-code">{{ u.codigo_licencia }}</span>
+                            <span class="sub-text">{{ u.tipo_licencia }}</span>
+                        </td>
+                        <td class="small">{{ u.vigencia_mostrar }}</td>
+                        <td>
+                            {% if u.estado_acceso == 'Activa' %}
+                            <span class="status-pill active-status">Activa</span>
+                            {% else %}
+                            <span class="status-pill paused-status">Suspendida</span>
+                            {% endif %}
+                        </td>
+                        <td class="col-right">
+                            {% if u.id == user.id %}
+                            <span class="small texto-secundario fst-italic">Tu sesión actual</span>
+                            {% else %}
+                            <button type="button" class="btn-toggle-status me-1" onclick="cargarUsuarioParaEditar(this.closest('tr'))">
+                                Editar
+                            </button>
+
+                            <form method="POST" action="/usuarios/estado/{{ u.id }}" class="d-inline">
+                                <button type="submit" class="btn-toggle-status me-1">
+                                    {% if u.estado_acceso == 'Activa' %}Revocar{% else %}Activar{% endif %}
+                                </button>
+                            </form>
+
+                            <form method="POST" action="/usuarios/eliminar/{{ u.id }}" class="d-inline form-eliminar-usuario"
+                                  data-nombre="{{ u.nombre }}">
+                                <button type="submit" class="btn-delete-user" title="Eliminar usuario">
+                                    <i class="bi bi-trash3"></i>
+                                </button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center py-4 texto-secundario">
+                            No hay usuarios registrados.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </article>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    document.querySelectorAll('.form-eliminar-usuario').forEach(form => {
+        form.addEventListener('submit', function(e) {
+            const nombre = this.dataset.nombre || 'este usuario';
+            if (!confirm(`¿Eliminar definitivamente al usuario '${nombre}'?`)) {
+                e.preventDefault();
+            }
+        });
+    });
+
+    function togglePassUsuario() {
+        const input = document.getElementById('usuario-contrasena');
+        const icono = document.getElementById('icono-ojito-usuario');
+        if (input.type === 'password') {
+            input.type = 'text';
+            icono.classList.replace('bi-eye', 'bi-eye-slash');
+        } else {
+            input.type = 'password';
+            icono.classList.replace('bi-eye-slash', 'bi-eye');
+        }
+    }
+
+    function filtrarPorRol(rol, boton) {
+        if (boton) {
+            document.querySelectorAll('.filter-btn').forEach((btn) => btn.classList.remove('active'));
+            boton.classList.add('active');
+        }
+
+        const filas = document.querySelectorAll('#access-table-body tr[data-rol]');
+        let visibles = 0;
+
+        filas.forEach((fila) => {
+            const coincide = rol === 'Todos' || fila.dataset.rol === rol;
+            fila.style.display = coincide ? '' : 'none';
+            if (coincide) visibles++;
+        });
+
+        document.getElementById('total-accesos-tag').textContent = `${visibles} registro(s) visible(s)`;
+    }
+
+    function cargarUsuarioParaEditar(fila) {
+        if (!fila) return;
+        const d = fila.dataset;
+
+        document.getElementById('usuario-edit-id').value = d.id;
+        document.getElementById('usuario-nombre').value = d.nombre;
+        document.getElementById('usuario-correo').value = d.email;
+        document.getElementById('usuario-rol').value = d.perfil;
+        document.getElementById('licencia-tipo').value = d.licencia || 'Anual Pro';
+        document.getElementById('licencia-vencimiento').value = d.vigencia || '';
+        document.getElementById('acceso-estado').value = d.estado || 'Activa';
+
+        const passInput = document.getElementById('usuario-contrasena');
+        passInput.value = '';
+        passInput.required = false;
+        passInput.placeholder = 'Dejar vacío para conservar la actual';
+        document.getElementById('label-contrasena').textContent = 'Nueva contraseña (opcional)';
+
+        document.getElementById('titulo-form-usuario').textContent = `Editar acceso: ${d.nombre}`;
+        document.getElementById('btn-guardar-usuario').textContent = 'Guardar cambios de acceso';
+        document.getElementById('btn-cancelar-edicion').hidden = false;
+        document.getElementById('usuario-nombre').focus();
+    }
+
+    function resetFormUsuario() {
+        document.getElementById('form-usuario').reset();
+        document.getElementById('usuario-edit-id').value = '';
+        const passInput = document.getElementById('usuario-contrasena');
+        passInput.required = true;
+        passInput.placeholder = '••••••••';
+        document.getElementById('label-contrasena').textContent = 'Contraseña de acceso *';
+        document.getElementById('titulo-form-usuario').textContent = 'Otorgar nuevo acceso';
+        document.getElementById('btn-guardar-usuario').textContent = 'Asignar licencia y acceso';
+        document.getElementById('btn-cancelar-edicion').hidden = true;
+    }
+</script>
+{% endblock %}

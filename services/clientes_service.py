@@ -137,6 +137,71 @@ class ClientesService:
             'cursos': cursos
         }
 
+    def obtener_clientes_detalle_web(self):
+        """Devuelve todos los clientes con métricas, vendedor, sección y su historial de cursos para la vista web."""
+        clientes = self.db.fetch_all_dict("""
+            SELECT c.id, c.numero_alumno, c.nombre, c.telefono, c.correo, c.direccion,
+                   c.fecha_nacimiento, c.edad, c.grado_estudios, c.rfc, c.vendedor_id,
+                   c.prospecto_id, c.tipo_cliente, c.numero_seccion, c.nombre_seccion,
+                   DATE_FORMAT(c.fecha_conversion, '%d/%m/%Y') as fecha_alta_fmt,
+                   u.nombre as vendedor_nombre,
+                   COUNT(v.id) as num_cursos,
+                   COALESCE(SUM(v.monto), 0) as total_invertido
+            FROM clientes c
+            LEFT JOIN usuarios u ON c.vendedor_id = u.id
+            LEFT JOIN ventas v ON c.id = v.cliente_id
+            GROUP BY c.id
+            ORDER BY c.id DESC
+        """)
+
+        ventas_rows = self.db.fetch_all_dict("""
+            SELECT v.cliente_id, cur.nombre as curso_nombre, cur.tipo as curso_tipo,
+                   DATE_FORMAT(v.fecha_venta, '%d/%m/%Y %H:%i') as fecha_fmt,
+                   v.monto, v.descuento, u.nombre as vendedor
+            FROM ventas v
+            JOIN cursos cur ON v.curso_id = cur.id
+            LEFT JOIN usuarios u ON v.vendedor_id = u.id
+            ORDER BY v.fecha_venta DESC
+        """)
+
+        mapa_cursos = {}
+        for row in ventas_rows:
+            cid = row['cliente_id']
+            mapa_cursos.setdefault(cid, []).append({
+                'curso': row['curso_nombre'],
+                'tipo': row.get('curso_tipo') or 'Curso',
+                'fecha': row['fecha_fmt'] or '',
+                'monto': float(row['monto'] or 0.0),
+                'descuento': row.get('descuento') or 'Sin descuento',
+                'vendedor': row.get('vendedor') or 'Sin asignar'
+            })
+
+        for c in clientes:
+            partes = (c.get('nombre') or 'CL').strip().split()
+            if len(partes) > 1:
+                c['iniciales'] = (partes[0][0] + partes[1][0]).upper()
+            else:
+                c['iniciales'] = (c.get('nombre') or 'CL')[:2].upper()
+
+            tipo = (c.get('tipo_cliente') or 'No Asociado').strip() or 'No Asociado'
+            c['tipo_cliente'] = tipo
+            num_sec = (c.get('numero_seccion') or '').strip()
+            nom_sec = (c.get('nombre_seccion') or '').strip()
+            if tipo in ('Afiliado', 'Asociado') and (num_sec or nom_sec):
+                c['seccion_mostrar'] = " - ".join([x for x in (num_sec, nom_sec) if x])
+            else:
+                c['seccion_mostrar'] = 'No aplica'
+
+            c['total_invertido'] = float(c.get('total_invertido') or 0.0)
+            c['num_cursos'] = int(c.get('num_cursos') or 0)
+            c['historial_cursos'] = mapa_cursos.get(c['id'], [])
+            c['fecha_nacimiento_str'] = str(c['fecha_nacimiento']) if c.get('fecha_nacimiento') else ''
+            c['vendedor_nombre'] = c.get('vendedor_nombre') or 'Sin asignar'
+            # Convertir cualquier objeto date/datetime para serializar limpio a JSON
+            c.pop('fecha_nacimiento', None)
+
+        return clientes
+
     def obtener_tipo_real_cliente(self, cliente_id):
         """Devuelve (tipo_base_para_precio, texto_para_mostrar_en_pantalla)."""
         cli = self.db.fetch_one_dict(

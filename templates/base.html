@@ -209,7 +209,8 @@
                 <span>{% if user.perfil == 'asesor' %}Mis Prospectos{% else %}Prospectos{% endif %}</span>
             </a>
 
-            <a href="#" class="nav-link">
+            <a href="{% if user.perfil == 'administrador' %}/clientes{% else %}#{% endif %}"
+               class="nav-link {% if request.path.startswith('/clientes') %}active{% endif %}">
                 <i class="bi bi-person-check"></i>
                 <span>{% if user.perfil == 'asesor' %}Mis Clientes{% else %}Clientes{% endif %}</span>
             </a>
@@ -222,13 +223,14 @@
             {% endif %}
 
             {% if user.perfil == 'administrador' %}
-            <a href="#" class="nav-link">
+            <a href="/cursos" class="nav-link {% if request.path.startswith('/cursos') %}active{% endif %}">
                 <i class="bi bi-mortarboard"></i>
                 <span>Cursos</span>
             </a>
-            <a href="#" class="nav-link">
-                <i class="bi bi-person-gear"></i>
-                <span>Usuarios</span>
+            <a href="/usuarios"
+               class="nav-link {% if request.path.startswith('/usuarios') or request.path.startswith('/accesos') %}active{% endif %}">
+                <i class="bi bi-shield-lock"></i>
+                <span>Accesos y Usuarios</span>
             </a>
             {% endif %}
 

@@ -1,0 +1,752 @@
+{% extends "base.html" %}
+{% block title %}Cursos - CRM CCIE{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/cursos.css') }}">
+{% endblock %}
+
+{% block content %}
+<!-- Alertas flash -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, msg in messages %}
+            <div class="alert alert-{{ category if category in ['success', 'danger'] else 'info' }} alert-dismissible fade show py-2 mb-3" role="alert">
+                {{ msg }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+{% endwith %}
+
+<!-- =====================================================
+     VISTA 1: CATÁLOGO DE CURSOS A ANCHO COMPLETO
+     ===================================================== -->
+<section id="vista-cursos-lista" class="view-section active-view">
+
+    <div class="crm-breadcrumb">
+        <a href="/panel" class="text-decoration-none text-reset"><i class="bi bi-house-door"></i></a>
+        <span>&gt;</span>
+        <a href="/panel" class="breadcrumb-link">Inicio</a>
+        <span>&gt;</span>
+        <span class="current">Cursos</span>
+    </div>
+
+    <div class="page-header-row">
+        <div>
+            <div class="page-title">
+                <i class="bi bi-mortarboard"></i>
+                <h2>Cursos</h2>
+            </div>
+            <p class="page-subtitle">Administración de la oferta académica CCIE, precios diferenciados y materiales</p>
+        </div>
+
+        <div class="header-actions">
+            <button type="button" class="btn-outline-green" onclick="exportarExcelGeneral()">
+                <i class="bi bi-file-earmark-spreadsheet"></i> Descargar Excel general
+            </button>
+            <button type="button" class="btn-primary-green" onclick="abrirFormularioNuevo()">
+                <i class="bi bi-plus-lg"></i> Agregar curso
+            </button>
+        </div>
+    </div>
+
+    <!-- FORMULARIO DESPLEGABLE (OCULTO POR DEFECTO, SE MUESTRA AL AGREGAR O EDITAR) -->
+    <section class="crm-card form-drawer-card" id="panel-formulario-curso" hidden>
+        <div class="crm-card-header">
+            <div class="card-title-group">
+                <span class="icon-circle"><i class="bi bi-journal-plus"></i></span>
+                <h3 id="form-curso-titulo">Nuevo curso</h3>
+            </div>
+            <button type="button" class="btn-close-panel" onclick="cerrarFormularioCurso()">Cerrar</button>
+        </div>
+
+        <form class="course-form" id="form-curso" method="POST" action="/cursos/guardar" enctype="multipart/form-data">
+            <input type="hidden" name="curso_id" id="curso-edit-id" value="">
+
+            <div class="form-grid-4">
+                <div class="crm-form-group" style="grid-column: span 2;">
+                    <label for="curso-nombre">Nombre del curso *</label>
+                    <input type="text" name="nombre" id="curso-nombre" placeholder="Ej. Valuación Inmobiliaria" required>
+                </div>
+
+                <div class="crm-form-group">
+                    <label for="curso-tipo">Tipo *</label>
+                    <select name="tipo" id="curso-tipo" required>
+                        {% for t in tipos_curso %}
+                        <option value="{{ t }}">{{ t }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="crm-form-group">
+                    <label for="curso-modalidad">Modalidad *</label>
+                    <select name="modalidad" id="curso-modalidad" required>
+                        <option value="Virtual" selected>Virtual</option>
+                        <option value="Zoom">Zoom</option>
+                        <option value="Presencial">Presencial</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-grid-4">
+                <div class="crm-form-group">
+                    <label for="curso-estatus">Estatus *</label>
+                    <select name="estatus" id="curso-estatus" required>
+                        <option value="En venta" selected>En venta</option>
+                        <option value="Próximo">Próximo</option>
+                        <option value="Finalizado">Finalizado</option>
+                    </select>
+                </div>
+
+                <div class="crm-form-group">
+                    <label for="curso-duracion">Duración</label>
+                    <input type="text" name="duracion" id="curso-duracion" placeholder="Ej. 40 horas" value="30 horas">
+                </div>
+
+                <div class="crm-form-group">
+                    <label for="curso-minimo">Mínimo para abrir *</label>
+                    <input type="number" name="cupo_minimo" id="curso-minimo" min="1" value="15" required>
+                </div>
+
+                <div class="crm-form-group">
+                    <label for="curso-conocer">Certificación CONOCER</label>
+                    <select name="certificacion_conocer" id="curso-conocer">
+                        <option value="No" selected>No</option>
+                        <option value="Sí">Sí</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Bloque de los 4 precios diferenciados de CCIE -->
+            <div class="precios-box">
+                <div class="precios-box-title">Precios diferenciados ($ MXN)</div>
+                <div class="form-grid-4">
+                    <div class="crm-form-group">
+                        <label for="curso-costo-afiliado">Costo Afiliado ($)</label>
+                        <input type="number" step="0.01" min="0" name="costo_afiliado" id="curso-costo-afiliado" value="0">
+                    </div>
+                    <div class="crm-form-group">
+                        <label for="curso-costo-asociado">Costo Asociado ($)</label>
+                        <input type="number" step="0.01" min="0" name="costo_asociado" id="curso-costo-asociado" value="0">
+                    </div>
+                    <div class="crm-form-group">
+                        <label for="curso-costo-no-asociado">Costo No Asociado ($)</label>
+                        <input type="number" step="0.01" min="0" name="costo_no_asociado" id="curso-costo-no-asociado" value="0">
+                    </div>
+                    <div class="crm-form-group">
+                        <label for="curso-costo-ccie">Costo CCIE ($)</label>
+                        <input type="number" step="0.01" min="0" name="costo_ccie" id="curso-costo-ccie" value="0">
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-grid-2">
+                <div class="crm-form-group">
+                    <label for="curso-descripcion">Descripción breve</label>
+                    <input type="text" name="descripcion" id="curso-descripcion" placeholder="Descripción general del curso">
+                </div>
+
+                <div class="crm-form-group">
+                    <label for="curso-temario">Temario base (módulos separados por coma)</label>
+                    <input type="text" name="temario" id="curso-temario" placeholder="Módulo 1: Bases, Módulo 2: Cierre, Módulo 3: Aspectos legales">
+                </div>
+            </div>
+
+            <div class="crm-form-group">
+                <label for="curso-banner-file">Cargar banner del curso (PNG, JPG, WEBP o SVG)</label>
+                <input type="file" name="banner_file" id="curso-banner-file" accept="image/*" onchange="previsualizarBannerArchivo(event)">
+                <span class="file-hint" id="banner-file-status">Sin archivo nuevo seleccionado</span>
+            </div>
+
+            <div class="banner-upload-preview" id="form-banner-preview-wrap" hidden>
+                <span class="small fw-bold" style="color: var(--verde-oscuro);">Vista previa del banner:</span>
+                <img id="form-banner-preview-img" alt="Vista previa del banner cargado">
+            </div>
+
+            <div class="d-flex gap-2 mt-1">
+                <button type="submit" class="btn-primary-green" id="btn-submit-curso">Guardar curso</button>
+                <button type="button" class="btn btn-light border px-3" onclick="cerrarFormularioCurso()">Cancelar</button>
+            </div>
+        </form>
+    </section>
+
+    <!-- FILTROS Y BUSCADOR -->
+    <article class="crm-card filter-search-card">
+        <div class="filter-pills" role="group">
+            <button type="button" class="filter-pill active" onclick="filtrarCursos('Todos', this)">Todos</button>
+            <button type="button" class="filter-pill" onclick="filtrarCursos('En venta', this)">En venta</button>
+            <button type="button" class="filter-pill" onclick="filtrarCursos('Próximo', this)">Próximos</button>
+            <button type="button" class="filter-pill" onclick="filtrarCursos('Finalizado', this)">Finalizados</button>
+        </div>
+
+        <div class="search-box">
+            <i class="bi bi-search texto-secundario"></i>
+            <input type="search" id="buscar-curso" placeholder="Buscar curso por nombre..." oninput="renderTablaCursos()">
+        </div>
+    </article>
+
+    <!-- TABLA A ANCHO COMPLETO -->
+    <article class="crm-card table-card">
+        <div class="table-wrapper">
+            <table class="courses-table">
+                <thead>
+                    <tr>
+                        <th>Curso / Precios</th>
+                        <th>Modalidad</th>
+                        <th>Duración</th>
+                        <th>Inscritos / Mín.</th>
+                        <th>Faltan</th>
+                        <th>Banner</th>
+                        <th>Estatus</th>
+                        <th class="col-right">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="courses-table-body">
+                    <!-- Se renderiza con los cursos reales desde MySQL -->
+                </tbody>
+            </table>
+        </div>
+    </article>
+
+</section>
+
+<!-- =====================================================
+     VISTA 2: TARJETA / ASISTENTE DE DETALLE DEL CURSO
+     ===================================================== -->
+<section id="vista-curso-detalle" class="view-section">
+
+    <div class="breadcrumb-bar">
+        <div class="crm-breadcrumb">
+            <a href="/panel" class="text-decoration-none text-reset"><i class="bi bi-house-door"></i></a>
+            <span>&gt;</span>
+            <span class="breadcrumb-link" onclick="volverACursos()">Cursos</span>
+            <span>&gt;</span>
+            <span class="current" id="detalle-breadcrumb-nombre">Detalle del curso</span>
+        </div>
+
+        <button type="button" class="btn-volver" onclick="volverACursos()">
+            <i class="bi bi-arrow-left me-1"></i> Volver a cursos
+        </button>
+    </div>
+
+    <div class="detail-top-bar">
+        <div>
+            <h2 id="detalle-titulo">Detalle del curso</h2>
+            <p class="page-subtitle">Asistente de materiales, precios diferenciados, cupo mínimo y exportación</p>
+        </div>
+
+        <div class="header-actions">
+            <button type="button" class="btn-outline-green" onclick="editarCursoDesdeDetalle()">
+                <i class="bi bi-pencil-square"></i> Editar curso
+            </button>
+            <button type="button" class="btn-outline-green" onclick="descargarBannerActual()">
+                <i class="bi bi-image"></i> Descargar Banner
+            </button>
+            <button type="button" class="btn-outline-green" onclick="descargarTemarioActual()">
+                <i class="bi bi-file-text"></i> Descargar Temario
+            </button>
+            <button type="button" class="btn-primary-green" onclick="exportarExcelCursoActual()">
+                <i class="bi bi-file-earmark-spreadsheet"></i> Excel del curso
+            </button>
+        </div>
+    </div>
+
+    <div class="detail-course-grid">
+
+        <!-- Columna izquierda: Tarjeta principal + 4 precios + Cupo + Temario -->
+        <div class="detail-left">
+
+            <article class="crm-card course-hero-card">
+                <div>
+                    <span class="pill-green" id="detalle-estatus">En venta</span>
+                    <span class="modality-badge ms-1" id="detalle-tipo-badge">Curso</span>
+                    <span class="pill-blue ms-1" id="detalle-conocer-badge" hidden>CONOCER</span>
+                    <h3 id="detalle-nombre-card">-</h3>
+                    <p class="hero-meta" id="detalle-meta">-</p>
+                </div>
+
+                <!-- 4 Precios diferenciados reales -->
+                <div class="precios-strip">
+                    <div class="precio-pill-card">
+                        <span>Afiliado</span>
+                        <strong id="det-precio-afiliado">$0</strong>
+                    </div>
+                    <div class="precio-pill-card">
+                        <span>Asociado</span>
+                        <strong id="det-precio-asociado">$0</strong>
+                    </div>
+                    <div class="precio-pill-card">
+                        <span>No Asociado</span>
+                        <strong id="det-precio-no-asociado">$0</strong>
+                    </div>
+                    <div class="precio-pill-card">
+                        <span>CCIE</span>
+                        <strong id="det-precio-ccie">$0</strong>
+                    </div>
+                </div>
+
+                <div class="quota-box">
+                    <div class="quota-metric">
+                        <span class="quota-label">Personas inscritas</span>
+                        <strong class="quota-num" id="detalle-inscritos">0</strong>
+                    </div>
+                    <div class="quota-divider"></div>
+                    <div class="quota-metric">
+                        <span class="quota-label">Mínimo para abrir</span>
+                        <strong class="quota-num" id="detalle-minimo">15</strong>
+                    </div>
+                    <div class="quota-divider"></div>
+                    <div class="quota-metric">
+                        <span class="quota-label">Faltan para abrir</span>
+                        <strong class="quota-num quota-highlight" id="detalle-faltan">0</strong>
+                    </div>
+                </div>
+
+                <div class="quota-status-banner" id="detalle-aviso-apertura"></div>
+            </article>
+
+            <!-- Temario del curso -->
+            <article class="crm-card">
+                <div class="crm-card-header">
+                    <div class="card-title-group">
+                        <span class="icon-circle"><i class="bi bi-list-ol"></i></span>
+                        <h3>Temario del curso</h3>
+                    </div>
+                    <button type="button" class="btn-link-green" onclick="descargarTemarioActual()">Descargar temario (.txt)</button>
+                </div>
+
+                <ul class="syllabus-list" id="detalle-temario-lista"></ul>
+            </article>
+
+        </div>
+
+        <!-- Columna derecha: Banner cargado + Personas inscritas reales -->
+        <div class="detail-right">
+
+            <article class="crm-card">
+                <div class="crm-card-header">
+                    <div class="card-title-group">
+                        <span class="icon-circle"><i class="bi bi-image"></i></span>
+                        <h3>Banner del curso</h3>
+                    </div>
+                    <button type="button" class="btn-link-green" onclick="descargarBannerActual()">Descargar banner</button>
+                </div>
+
+                <div class="banner-image-container" id="detalle-banner-img-wrap" hidden>
+                    <img id="detalle-banner-img" alt="Banner cargado del curso">
+                    <span class="small texto-secundario" id="detalle-banner-filename"></span>
+                </div>
+
+                <div class="banner-preview" id="banner-preview-box">
+                    <span class="banner-tag" id="banner-tag-modalidad">MODALIDAD VIRTUAL</span>
+                    <h4 id="banner-titulo" class="mb-0 fw-bold">-</h4>
+                    <p id="banner-info" class="mb-0 small opacity-75">-</p>
+                </div>
+            </article>
+
+            <!-- Alumnos reales que compraron este curso -->
+            <article class="crm-card">
+                <div class="crm-card-header">
+                    <div class="card-title-group">
+                        <span class="icon-circle"><i class="bi bi-people"></i></span>
+                        <h3>Alumnos inscritos</h3>
+                    </div>
+                    <span class="small fw-semibold texto-secundario" id="detalle-inscritos-tag">0 inscritos</span>
+                </div>
+
+                <ul class="enrolled-list" id="detalle-inscritos-lista"></ul>
+            </article>
+
+        </div>
+
+    </div>
+
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script type="application/json" id="datosCursosJson">{{ cursos | tojson }}</script>
+<script>
+    const cursosData = JSON.parse(document.getElementById('datosCursosJson').textContent);
+    let filtroEstatusActual = 'Todos';
+    let cursoSeleccionadoId = cursosData.length ? cursosData[0].id : null;
+
+    function claseEstatus(estatus) {
+        if (estatus === 'En venta') return 'pill-green';
+        if (estatus === 'Próximo') return 'pill-blue';
+        return 'pill-gray';
+    }
+
+    function fmtMoney(val) {
+        return '$' + Number(val || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 });
+    }
+
+    function escapeHtml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function renderTablaCursos() {
+        const textoBusqueda = document.getElementById('buscar-curso').value.trim().toLowerCase();
+        const tbody = document.getElementById('courses-table-body');
+
+        const filtrados = cursosData.filter((curso) => {
+            const pasaEstatus = filtroEstatusActual === 'Todos' || curso.estatus === filtroEstatusActual;
+            const pasaBusqueda = curso.nombre.toLowerCase().includes(textoBusqueda);
+            return pasaEstatus && pasaBusqueda;
+        });
+
+        if (filtrados.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="8" class="text-center py-4 texto-secundario">
+                        No se encontraron cursos con ese filtro o búsqueda.
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        tbody.innerHTML = filtrados.map((curso) => {
+            const faltan = Math.max(0, curso.minimo - curso.inscritos);
+            const faltanTexto = faltan === 0 ? 'Cupo cubierto' : `${faltan} personas`;
+            const bannerEstado = curso.banner_archivo
+                ? `<span class="banner-ready-tag" title="${escapeHtml(curso.banner_archivo)}">Cargado</span>`
+                : `<span class="banner-empty-tag">Base</span>`;
+            const conocerTag = curso.certificacion_conocer ? ' · CONOCER' : '';
+
+            return `
+                <tr>
+                    <td>
+                        <div class="course-name-cell">
+                            <strong>${escapeHtml(curso.nombre)}</strong>
+                            <span class="sub-text">
+                                ${escapeHtml(curso.tipo)}${conocerTag} · Afil: ${fmtMoney(curso.costo_afiliado)} | Asoc: ${fmtMoney(curso.costo_asociado)} | No Asoc: ${fmtMoney(curso.costo_no_asociado)} | CCIE: ${fmtMoney(curso.costo_ccie)}
+                            </span>
+                        </div>
+                    </td>
+                    <td><span class="modality-badge">${escapeHtml(curso.modalidad)}</span></td>
+                    <td>${escapeHtml(curso.duracion)}</td>
+                    <td><strong>${curso.inscritos}</strong> / ${curso.minimo}</td>
+                    <td><span class="faltan-tag ${faltan === 0 ? 'ok' : ''}">${faltanTexto}</span></td>
+                    <td>${bannerEstado}</td>
+                    <td><span class="${claseEstatus(curso.estatus)}">${escapeHtml(curso.estatus)}</span></td>
+                    <td class="col-right">
+                        <div class="row-actions">
+                            <button type="button" class="btn-mini-outline" onclick="descargarBannerPorId(${curso.id})">Banner</button>
+                            <button type="button" class="btn-mini-outline" onclick="abrirFormularioEditar(${curso.id})">Editar</button>
+                            <button type="button" class="btn-ver-curso" onclick="abrirDetalleCurso(${curso.id})">Ver tarjeta</button>
+                            <form method="POST" action="/cursos/eliminar/${curso.id}" class="d-inline"
+                                  onsubmit="return confirm('¿Eliminar el curso seleccionado?');">
+                                <button type="submit" class="btn-mini-danger" title="Eliminar curso">
+                                    <i class="bi bi-trash3"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    function filtrarCursos(estatus, boton) {
+        filtroEstatusActual = estatus;
+        document.querySelectorAll('.filter-pill').forEach((btn) => btn.classList.remove('active'));
+        if (boton) boton.classList.add('active');
+        renderTablaCursos();
+    }
+
+    function previsualizarBannerArchivo(event) {
+        const archivo = event.target.files[0];
+        const statusSpan = document.getElementById('banner-file-status');
+        const wrap = document.getElementById('form-banner-preview-wrap');
+        const img = document.getElementById('form-banner-preview-img');
+        if (!archivo) return;
+
+        const lector = new FileReader();
+        lector.onload = function (e) {
+            statusSpan.textContent = `Archivo listo para subir: ${archivo.name}`;
+            img.src = e.target.result;
+            wrap.hidden = false;
+        };
+        lector.readAsDataURL(archivo);
+    }
+
+    function abrirFormularioNuevo() {
+        document.getElementById('form-curso').reset();
+        document.getElementById('curso-edit-id').value = '';
+        document.getElementById('form-curso-titulo').textContent = 'Nuevo curso';
+        document.getElementById('btn-submit-curso').textContent = 'Guardar curso';
+        document.getElementById('banner-file-status').textContent = 'Sin archivo seleccionado';
+        document.getElementById('form-banner-preview-wrap').hidden = true;
+
+        const panel = document.getElementById('panel-formulario-curso');
+        panel.hidden = false;
+        document.getElementById('curso-nombre').focus();
+    }
+
+    function abrirFormularioEditar(id) {
+        const curso = cursosData.find((c) => c.id === id);
+        if (!curso) return;
+
+        document.getElementById('curso-edit-id').value = String(curso.id);
+        document.getElementById('form-curso-titulo').textContent = `Editar curso: ${curso.nombre}`;
+        document.getElementById('btn-submit-curso').textContent = 'Actualizar curso';
+
+        document.getElementById('curso-nombre').value = curso.nombre;
+        document.getElementById('curso-tipo').value = curso.tipo || 'Curso';
+        document.getElementById('curso-modalidad').value = curso.modalidad || 'Virtual';
+        document.getElementById('curso-estatus').value = curso.estatus || 'En venta';
+        document.getElementById('curso-duracion').value = curso.duracion || '';
+        document.getElementById('curso-minimo').value = curso.minimo || 15;
+        document.getElementById('curso-conocer').value = curso.certificacion_conocer ? 'Sí' : 'No';
+        document.getElementById('curso-costo-afiliado').value = curso.costo_afiliado;
+        document.getElementById('curso-costo-asociado').value = curso.costo_asociado;
+        document.getElementById('curso-costo-no-asociado').value = curso.costo_no_asociado;
+        document.getElementById('curso-costo-ccie').value = curso.costo_ccie;
+        document.getElementById('curso-descripcion').value = curso.descripcion || '';
+        document.getElementById('curso-temario').value = curso.temario_texto || '';
+        document.getElementById('curso-banner-file').value = '';
+
+        const statusSpan = document.getElementById('banner-file-status');
+        const wrap = document.getElementById('form-banner-preview-wrap');
+        const img = document.getElementById('form-banner-preview-img');
+
+        if (curso.banner_archivo) {
+            statusSpan.textContent = `Banner actual: ${curso.banner_archivo}`;
+            img.src = `/static/uploads/banners/${curso.banner_archivo}`;
+            wrap.hidden = false;
+        } else {
+            statusSpan.textContent = 'Sin banner personalizado cargado';
+            wrap.hidden = true;
+        }
+
+        const panel = document.getElementById('panel-formulario-curso');
+        panel.hidden = false;
+        panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function cerrarFormularioCurso() {
+        document.getElementById('panel-formulario-curso').hidden = true;
+        document.getElementById('form-curso').reset();
+        document.getElementById('curso-edit-id').value = '';
+    }
+
+    function abrirDetalleCurso(id) {
+        const curso = cursosData.find((c) => c.id === id);
+        if (!curso) return;
+        cursoSeleccionadoId = curso.id;
+
+        const faltan = Math.max(0, curso.minimo - curso.inscritos);
+
+        document.getElementById('detalle-breadcrumb-nombre').textContent = curso.nombre;
+        document.getElementById('detalle-titulo').textContent = curso.nombre;
+        document.getElementById('detalle-nombre-card').textContent = curso.nombre;
+        document.getElementById('detalle-estatus').textContent = curso.estatus;
+        document.getElementById('detalle-estatus').className = claseEstatus(curso.estatus);
+        document.getElementById('detalle-tipo-badge').textContent = curso.tipo;
+        document.getElementById('detalle-conocer-badge').hidden = !curso.certificacion_conocer;
+
+        document.getElementById('detalle-meta').textContent =
+            `Modalidad: ${curso.modalidad} · Duración: ${curso.duracion}` +
+            (curso.descripcion ? ` · ${curso.descripcion}` : '');
+
+        document.getElementById('det-precio-afiliado').textContent = fmtMoney(curso.costo_afiliado);
+        document.getElementById('det-precio-asociado').textContent = fmtMoney(curso.costo_asociado);
+        document.getElementById('det-precio-no-asociado').textContent = fmtMoney(curso.costo_no_asociado);
+        document.getElementById('det-precio-ccie').textContent = fmtMoney(curso.costo_ccie);
+
+        document.getElementById('detalle-inscritos').textContent = curso.inscritos;
+        document.getElementById('detalle-minimo').textContent = curso.minimo;
+        document.getElementById('detalle-faltan').textContent =
+            faltan === 0 ? '0 (Listo)' : `${faltan} personas`;
+
+        const aviso = document.getElementById('detalle-aviso-apertura');
+        if (faltan === 0) {
+            aviso.className = 'quota-status-banner ready';
+            aviso.innerHTML = 'Este curso ya alcanzó el <strong>mínimo de personas requeridas</strong> para impartirse.';
+        } else {
+            aviso.className = 'quota-status-banner';
+            aviso.innerHTML = `Faltan <strong>${faltan} personas</strong> inscritas para cubrir el mínimo de <strong>${curso.minimo}</strong> y abrir el curso.`;
+        }
+
+        const temarioLista = curso.temario && curso.temario.length
+            ? curso.temario
+            : ['Sin temario detallado registrado todavía. Edita el curso para agregar los módulos.'];
+        document.getElementById('detalle-temario-lista').innerHTML = temarioLista
+            .map((modulo) => `<li>${escapeHtml(modulo)}</li>`)
+            .join('');
+
+        const imgWrap = document.getElementById('detalle-banner-img-wrap');
+        const imgEl = document.getElementById('detalle-banner-img');
+        const fileEl = document.getElementById('detalle-banner-filename');
+        const baseBox = document.getElementById('banner-preview-box');
+
+        if (curso.banner_archivo) {
+            imgEl.src = `/static/uploads/banners/${curso.banner_archivo}`;
+            fileEl.textContent = `Archivo cargado: ${curso.banner_archivo}`;
+            imgWrap.hidden = false;
+            baseBox.hidden = true;
+        } else {
+            imgWrap.hidden = true;
+            baseBox.hidden = false;
+            document.getElementById('banner-tag-modalidad').textContent = `MODALIDAD ${curso.modalidad.toUpperCase()}`;
+            document.getElementById('banner-titulo').textContent = curso.nombre;
+            document.getElementById('banner-info').textContent =
+                `${curso.duracion} · Afiliado: ${fmtMoney(curso.costo_afiliado)} · No Asociado: ${fmtMoney(curso.costo_no_asociado)}`;
+        }
+
+        const listaAlumnos = document.getElementById('detalle-inscritos-lista');
+        if (curso.alumnos && curso.alumnos.length > 0) {
+            listaAlumnos.innerHTML = curso.alumnos
+                .map((al) => `
+                    <li>
+                        <div>
+                            <strong>${escapeHtml(al.nombre)}</strong>
+                            <span class="sub-text">${escapeHtml(al.numero_alumno)} · ${escapeHtml(al.correo)} · ${escapeHtml(al.fecha)}</span>
+                        </div>
+                        <span class="pill-green">${fmtMoney(al.monto)}</span>
+                    </li>
+                `)
+                .join('');
+        } else {
+            listaAlumnos.innerHTML = `
+                <li class="justify-content-center texto-secundario small py-3">
+                    Aún no hay alumnos inscritos en este curso.
+                </li>
+            `;
+        }
+
+        document.getElementById('detalle-inscritos-tag').textContent = `${curso.inscritos} inscrito(s)`;
+        document.getElementById('vista-cursos-lista').classList.remove('active-view');
+        document.getElementById('vista-curso-detalle').classList.add('active-view');
+    }
+
+    function editarCursoDesdeDetalle() {
+        volverACursos();
+        abrirFormularioEditar(cursoSeleccionadoId);
+    }
+
+    function volverACursos() {
+        document.getElementById('vista-curso-detalle').classList.remove('active-view');
+        document.getElementById('vista-cursos-lista').classList.add('active-view');
+    }
+
+    function descargarArchivo(contenido, nombreArchivo, tipoMime) {
+        const blob = new Blob([contenido], { type: tipoMime });
+        const url = URL.createObjectURL(blob);
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = nombreArchivo;
+        document.body.appendChild(enlace);
+        enlace.click();
+        document.body.removeChild(enlace);
+        URL.revokeObjectURL(url);
+    }
+
+    function descargarBannerPorId(id) {
+        const curso = cursosData.find((c) => c.id === id);
+        if (!curso) return;
+
+        if (curso.banner_archivo) {
+            const enlace = document.createElement('a');
+            enlace.href = `/static/uploads/banners/${curso.banner_archivo}`;
+            enlace.download = curso.banner_archivo;
+            document.body.appendChild(enlace);
+            enlace.click();
+            document.body.removeChild(enlace);
+            return;
+        }
+
+        const svg = `
+            <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+                <defs>
+                    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#103B32"/>
+                        <stop offset="100%" stop-color="#086B0C"/>
+                    </linearGradient>
+                </defs>
+                <rect width="1200" height="630" rx="24" fill="url(#bg)"/>
+                <rect x="60" y="60" width="260" height="44" rx="22" fill="#D9F5CE"/>
+                <text x="190" y="88" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="#103B32" text-anchor="middle">
+                    MODALIDAD ${escapeHtml(curso.modalidad.toUpperCase())}
+                </text>
+                <text x="60" y="210" font-family="Segoe UI, Arial, sans-serif" font-size="42" font-weight="700" fill="#FFFFFF">
+                    ${escapeHtml(curso.nombre)}
+                </text>
+                <text x="60" y="290" font-family="Segoe UI, Arial, sans-serif" font-size="25" fill="#D9F5CE">
+                    Duración: ${escapeHtml(curso.duracion)} · Afiliado: ${fmtMoney(curso.costo_afiliado)} · No Asociado: ${fmtMoney(curso.costo_no_asociado)}
+                </text>
+                <text x="60" y="540" font-family="Segoe UI, Arial, sans-serif" font-size="22" fill="#E7F3E7">
+                    Centro de Estudios Inmobiliarios CCIE - AMPI
+                </text>
+            </svg>
+        `.trim();
+
+        const slug = curso.nombre.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        descargarArchivo(svg, `banner-${slug}.svg`, 'image/svg+xml;charset=utf-8');
+    }
+
+    function descargarBannerActual() {
+        descargarBannerPorId(cursoSeleccionadoId);
+    }
+
+    function descargarTemarioActual() {
+        const curso = cursosData.find((c) => c.id === cursoSeleccionadoId);
+        if (!curso) return;
+
+        const faltan = Math.max(0, curso.minimo - curso.inscritos);
+        const modulos = curso.temario && curso.temario.length ? curso.temario : ['Temario pendiente de captura'];
+        const contenido = [
+            `TEMARIO OFICIAL: ${curso.nombre}`,
+            `Tipo: ${curso.tipo} | Modalidad: ${curso.modalidad} | Duración: ${curso.duracion}`,
+            `Precios MXN -> Afiliado: ${fmtMoney(curso.costo_afiliado)} | Asociado: ${fmtMoney(curso.costo_asociado)} | No Asociado: ${fmtMoney(curso.costo_no_asociado)} | CCIE: ${fmtMoney(curso.costo_ccie)}`,
+            `Inscritos: ${curso.inscritos} / Mínimo: ${curso.minimo} (Faltan: ${faltan})`,
+            '',
+            'CONTENIDO PROGRAMÁTICO:',
+            ...modulos.map((m, i) => `${i + 1}. ${m}`)
+        ].join('\n');
+
+        const slug = curso.nombre.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        descargarArchivo(contenido, `temario-${slug}.txt`, 'text/plain;charset=utf-8');
+    }
+
+    function exportarExcelCursoActual() {
+        const curso = cursosData.find((c) => c.id === cursoSeleccionadoId);
+        if (!curso) return;
+
+        const faltan = Math.max(0, curso.minimo - curso.inscritos);
+        const filas = [
+            ['Curso', 'Tipo', 'Modalidad', 'Duración', 'Afiliado', 'Asociado', 'No Asociado', 'CCIE', 'Inscritos', 'Mínimo', 'Faltan', 'Estatus'],
+            [curso.nombre, curso.tipo, curso.modalidad, curso.duracion, curso.costo_afiliado, curso.costo_asociado, curso.costo_no_asociado, curso.costo_ccie, curso.inscritos, curso.minimo, faltan, curso.estatus],
+            [],
+            ['N° Alumno', 'Alumno', 'Correo', 'Fecha Venta', 'Monto Pagado'],
+            ...(curso.alumnos || []).map((a) => [a.numero_alumno, a.nombre, a.correo, a.fecha, a.monto])
+        ];
+
+        const csv = '\uFEFF' + filas.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+        const slug = curso.nombre.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        descargarArchivo(csv, `reporte-curso-${slug}.csv`, 'text/csv;charset=utf-8;');
+    }
+
+    function exportarExcelGeneral() {
+        const filas = [
+            ['ID', 'Curso', 'Tipo', 'Modalidad', 'Duración', 'Afiliado', 'Asociado', 'No Asociado', 'CCIE', 'CONOCER', 'Inscritos', 'Mínimo', 'Faltan', 'Estatus'],
+            ...cursosData.map((c) => [
+                c.id, c.nombre, c.tipo, c.modalidad, c.duracion,
+                c.costo_afiliado, c.costo_asociado, c.costo_no_asociado, c.costo_ccie,
+                c.certificacion_conocer ? 'Sí' : 'No',
+                c.inscritos, c.minimo, Math.max(0, c.minimo - c.inscritos), c.estatus
+            ])
+        ];
+
+        const csv = '\uFEFF' + filas.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n');
+        descargarArchivo(csv, 'catalogo-cursos-ccie.csv', 'text/csv;charset=utf-8;');
+    }
+
+    renderTablaCursos();
+</script>
+{% endblock %}

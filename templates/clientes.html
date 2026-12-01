@@ -1,0 +1,529 @@
+{% extends "base.html" %}
+{% block title %}Clientes - CRM CCIE{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/clientes.css') }}">
+{% endblock %}
+
+{% block content %}
+<!-- Alertas flash -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, msg in messages %}
+            <div class="alert alert-{{ category if category in ['success', 'danger'] else 'info' }} alert-dismissible fade show py-2 mb-3" role="alert">
+                {{ msg }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+{% endwith %}
+
+<!-- =====================================================
+     VISTA 1: LISTADO DE TODOS LOS CLIENTES
+     ===================================================== -->
+<section id="vista-listado" class="view-section active-view">
+    <div class="crm-breadcrumb">
+        <a href="/panel" class="text-decoration-none text-reset"><i class="bi bi-house-door"></i></a>
+        <span>&gt;</span>
+        <a href="/panel" class="breadcrumb-link">Inicio</a>
+        <span>&gt;</span>
+        <span class="current">Clientes</span>
+    </div>
+
+    <div class="page-header-row">
+        <div class="page-title">
+            <i class="bi bi-person-check"></i>
+            <h2>Clientes</h2>
+        </div>
+        <span class="counter-badge" id="contador-clientes">{{ clientes | length }} clientes registrados</span>
+    </div>
+
+    <article class="crm-card list-card">
+        <div class="list-toolbar">
+            <div class="small texto-secundario fw-semibold">
+                Haz clic en <strong>Ver tarjeta</strong> para consultar el expediente completo, cursos adquiridos y editar datos
+            </div>
+            <div class="search-box-cli">
+                <i class="bi bi-search texto-secundario"></i>
+                <input type="search" id="buscar-cliente" placeholder="Buscar por nombre, N° alumno o correo..." oninput="filtrarClientes()">
+            </div>
+        </div>
+
+        <div class="table-wrapper">
+            <table class="clients-table" id="tabla-clientes">
+                <thead>
+                    <tr>
+                        <th>Cliente</th>
+                        <th>Contacto</th>
+                        <th>Tipo / Sección</th>
+                        <th>Asesor</th>
+                        <th>Cursos</th>
+                        <th>Total facturado</th>
+                        <th class="col-action">Tarjeta</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for c in clientes %}
+                    <tr data-index="{{ loop.index0 }}">
+                        <td>
+                            <div class="client-cell">
+                                <span class="avatar-sm">{{ c.iniciales }}</span>
+                                <div>
+                                    <strong>{{ c.nombre }}</strong>
+                                    <span class="sub-text">{{ c.numero_alumno }}</span>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="contact-cell">
+                                <span>{{ c.telefono or 'Sin teléfono' }}</span>
+                                <span class="sub-text">{{ c.correo or 'Sin correo' }}</span>
+                            </div>
+                        </td>
+                        <td>
+                            <span class="pill-green">{{ c.tipo_cliente }}</span>
+                            {% if c.seccion_mostrar != 'No aplica' %}
+                            <span class="sub-text mt-1">{{ c.seccion_mostrar }}</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ c.vendedor_nombre }}</td>
+                        <td>
+                            <strong>{{ c.num_cursos }}</strong>
+                            <span class="sub-text">curso(s)</span>
+                        </td>
+                        <td><strong class="amount-text">${{ "{:,.2f}".format(c.total_invertido) }} MXN</strong></td>
+                        <td class="col-action">
+                            <button type="button" class="btn-ver-detalle" data-index="{{ loop.index0 }}" onclick="abrirTarjetaCliente(this)">
+                                Ver tarjeta
+                            </button>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center py-5 texto-secundario">
+                            No hay clientes registrados todavía. Convierte un prospecto a cliente para verlo aquí.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </article>
+</section>
+
+<!-- =====================================================
+     VISTA 2: TARJETA / DETALLE DEL CLIENTE
+     ===================================================== -->
+<section id="vista-detalle" class="view-section">
+    <div class="breadcrumb-bar">
+        <div class="crm-breadcrumb">
+            <a href="/panel" class="text-decoration-none text-reset"><i class="bi bi-house-door"></i></a>
+            <span>&gt;</span>
+            <span class="breadcrumb-link" onclick="mostrarVistaClientes('listado')">Clientes</span>
+            <span>&gt;</span>
+            <span class="current" id="bread-nombre-cliente">Detalle del cliente</span>
+        </div>
+
+        <button type="button" class="btn-volver" onclick="mostrarVistaClientes('listado')">
+            <i class="bi bi-arrow-left me-1"></i> Volver al listado
+        </button>
+    </div>
+
+    <div class="detail-top-bar">
+        <div class="page-title">
+            <i class="bi bi-person-vcard"></i>
+            <h2>Expediente del Cliente</h2>
+        </div>
+
+        <div class="pager-box">
+            <button type="button" class="pager-btn" id="btn-prev-cliente" onclick="navegarCliente(-1)">&lt;</button>
+            <span id="texto-paginador">1 de 1</span>
+            <button type="button" class="pager-btn" id="btn-next-cliente" onclick="navegarCliente(1)">&gt;</button>
+        </div>
+    </div>
+
+    <div class="detail-grid">
+        <!-- Columna izquierda -->
+        <div class="detail-left">
+
+            <!-- Resumen del cliente -->
+            <article class="crm-card client-summary-card">
+                <div class="sparkle-lines" aria-hidden="true">
+                    <span></span><span></span><span></span>
+                </div>
+
+                <div class="client-header-top">
+                    <div class="client-identity">
+                        <div class="avatar-lg" id="det-avatar">CL</div>
+                        <div>
+                            <h3 id="det-nombre-hero">Nombre del Cliente</h3>
+                            <span class="badge-green" id="det-tipo-badge">No Asociado</span>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn-primary-green" onclick="toggleEditarPanel()">
+                            <i class="bi bi-pencil-square me-1"></i> Editar cliente
+                        </button>
+                        <form id="form-eliminar-cliente" method="POST" action=""
+                              onsubmit="return confirmarEliminarCliente();">
+                            <button type="submit" class="btn-danger-soft" title="Eliminar cliente y su historial">
+                                <i class="bi bi-trash3"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="opportunity-strip">
+                    <div class="opp-col">
+                        <span class="opp-label">N° de Alumno</span>
+                        <span class="pill-green" id="det-num-alumno">A-2026-0001</span>
+                    </div>
+                    <div class="opp-divider"></div>
+                    <div class="opp-col">
+                        <span class="opp-label">Cursos adquiridos</span>
+                        <span class="pill-green" id="det-num-cursos">0 cursos</span>
+                    </div>
+                    <div class="opp-divider"></div>
+                    <div class="opp-col">
+                        <span class="opp-label">Total invertido</span>
+                        <span class="pill-green" id="det-total-invertido">$0.00 MXN</span>
+                    </div>
+                </div>
+            </article>
+
+            <!-- Información completa del cliente -->
+            <article class="crm-card info-card">
+                <div class="crm-card-header">
+                    <div class="card-title-group">
+                        <span class="info-btn-static"><i class="bi bi-info"></i></span>
+                        <h3>Información del cliente</h3>
+                    </div>
+                </div>
+
+                <div class="info-columns">
+                    <ul class="info-list">
+                        <li>
+                            <span class="info-label">Nombre completo</span>
+                            <span class="info-val" id="det-nombre-info">-</span>
+                        </li>
+                        <li>
+                            <span class="info-label">Teléfono</span>
+                            <span class="info-val" id="det-telefono">-</span>
+                        </li>
+                        <li>
+                            <span class="info-label">Correo electrónico</span>
+                            <span class="info-val" id="det-correo">-</span>
+                        </li>
+                        <li>
+                            <span class="info-label">Dirección</span>
+                            <span class="info-val" id="det-direccion">-</span>
+                        </li>
+                        <li>
+                            <span class="info-label">Fecha de nacimiento / Edad</span>
+                            <span class="info-val" id="det-nacimiento">-</span>
+                        </li>
+                    </ul>
+
+                    <div class="info-col-divider"></div>
+
+                    <ul class="info-list">
+                        <li>
+                            <span class="info-label">RFC</span>
+                            <span class="info-val" id="det-rfc">-</span>
+                        </li>
+                        <li>
+                            <span class="info-label">Grado de estudios / Experiencia</span>
+                            <span class="info-val" id="det-grado">-</span>
+                        </li>
+                        <li>
+                            <span class="info-label">Tipo de cliente / Sección AMPI</span>
+                            <span class="info-val" id="det-seccion">-</span>
+                        </li>
+                        <li>
+                            <span class="info-label">Fecha de alta como cliente</span>
+                            <span class="info-val" id="det-fecha-alta">-</span>
+                        </li>
+                        <li>
+                            <span class="info-label">Asesor asignado</span>
+                            <span class="advisor-chip">
+                                <span class="mini-dot" id="det-asesor-iniciales">AS</span>
+                                <span id="det-asesor-nombre">Sin asignar</span>
+                            </span>
+                        </li>
+                    </ul>
+                </div>
+            </article>
+
+        </div>
+
+        <!-- Columna derecha: Acciones + Formulario de Edición Rápida + Historial de Cursos -->
+        <div class="detail-right">
+
+            <article class="crm-card actions-card">
+                <div class="crm-card-header">
+                    <div class="card-title-group">
+                        <span class="title-icon-text"><i class="bi bi-lightning-charge"></i></span>
+                        <h3>Acciones de cliente</h3>
+                    </div>
+                </div>
+
+                <div class="actions-grid">
+                    <a id="link-llamar" href="#" class="action-tile">
+                        <i class="bi bi-telephone"></i>
+                        <span>Llamar</span>
+                    </a>
+
+                    <a id="link-whatsapp" href="#" target="_blank" rel="noopener noreferrer" class="action-tile">
+                        <i class="bi bi-whatsapp"></i>
+                        <span>Enviar WhatsApp</span>
+                    </a>
+
+                    <a id="link-correo" href="#" class="action-tile">
+                        <i class="bi bi-envelope"></i>
+                        <span>Enviar correo</span>
+                    </a>
+
+                    <button type="button" class="action-tile" onclick="toggleEditarPanel()">
+                        <i class="bi bi-pencil-square"></i>
+                        <span>Editar datos</span>
+                    </button>
+                </div>
+
+                <!-- Panel desplegable para editar los datos reales en MySQL -->
+                <form id="panel-editar-cliente" class="edit-panel" method="POST" action="" hidden>
+                    <h6 class="fw-bold mb-3" style="color: var(--verde-oscuro);">Editar datos del cliente</h6>
+
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1">Nombre completo *</label>
+                        <input type="text" name="nombre" id="edit-nombre" class="form-control form-control-sm" required>
+                    </div>
+
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold mb-1">Teléfono</label>
+                            <input type="text" name="telefono" id="edit-telefono" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold mb-1">Correo</label>
+                            <input type="email" name="correo" id="edit-correo" class="form-control form-control-sm">
+                        </div>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold mb-1">Dirección</label>
+                        <input type="text" name="direccion" id="edit-direccion" class="form-control form-control-sm">
+                    </div>
+
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold mb-1">Fecha nacimiento</label>
+                            <input type="text" name="fecha_nacimiento" id="edit-fecha-nac" class="form-control form-control-sm" placeholder="DD/MM/AAAA">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold mb-1">Edad</label>
+                            <input type="number" name="edad" id="edit-edad" class="form-control form-control-sm" min="0">
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold mb-1">Grado / Experiencia</label>
+                            <input type="text" name="grado_estudios" id="edit-grado" class="form-control form-control-sm" list="lista-grados">
+                            <datalist id="lista-grados">
+                                {% for g in grados_estudios %}
+                                <option value="{{ g }}"></option>
+                                {% endfor %}
+                            </datalist>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold mb-1">RFC</label>
+                            <input type="text" name="rfc" id="edit-rfc" class="form-control form-control-sm">
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn-primary-green flex-grow-1">Guardar cambios</button>
+                        <button type="button" class="btn btn-light border btn-sm px-3" onclick="toggleEditarPanel()">Cancelar</button>
+                    </div>
+                </form>
+            </article>
+
+            <!-- Historial real de cursos comprados -->
+            <article class="crm-card history-card">
+                <div class="crm-card-header">
+                    <div class="card-title-group">
+                        <span class="title-icon-text"><i class="bi bi-clock-history"></i></span>
+                        <h3>Historial de cursos adquiridos</h3>
+                    </div>
+                </div>
+
+                <div class="history-list" id="lista-historial-cursos">
+                    <!-- Se llena dinámicamente con los datos reales de MySQL -->
+                </div>
+            </article>
+
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script type="application/json" id="datosClientesJson">{{ clientes | tojson }}</script>
+<script>
+    const clientesData = JSON.parse(document.getElementById('datosClientesJson').textContent);
+    let indiceActual = 0;
+
+    function mostrarVistaClientes(vista) {
+        const listado = document.getElementById('vista-listado');
+        const detalle = document.getElementById('vista-detalle');
+        if (vista === 'detalle') {
+            listado.classList.remove('active-view');
+            detalle.classList.add('active-view');
+        } else {
+            detalle.classList.remove('active-view');
+            listado.classList.add('active-view');
+        }
+    }
+
+    function filtrarClientes() {
+        const q = document.getElementById('buscar-cliente').value.trim().toLowerCase();
+        const filas = document.querySelectorAll('#tabla-clientes tbody tr[data-index]');
+        let visibles = 0;
+
+        filas.forEach(fila => {
+            const coincide = fila.innerText.toLowerCase().includes(q);
+            fila.style.display = coincide ? '' : 'none';
+            if (coincide) visibles++;
+        });
+
+        document.getElementById('contador-clientes').textContent = `${visibles} cliente(s) visible(s)`;
+    }
+
+    function obtenerInicialesTexto(texto) {
+        const partes = (texto || 'AS').trim().split(/\s+/);
+        if (partes.length > 1) return (partes[0][0] + partes[1][0]).toUpperCase();
+        return (texto || 'AS').slice(0, 2).toUpperCase();
+    }
+
+    function abrirTarjetaCliente(btn) {
+        const idx = parseInt(btn.dataset.index, 10);
+        cargarClientePorIndice(idx);
+        mostrarVistaClientes('detalle');
+    }
+
+    function navegarCliente(delta) {
+        const nuevoIdx = indiceActual + delta;
+        if (nuevoIdx >= 0 && nuevoIdx < clientesData.length) {
+            cargarClientePorIndice(nuevoIdx);
+        }
+    }
+
+    function cargarClientePorIndice(idx) {
+        const c = clientesData[idx];
+        if (!c) return;
+        indiceActual = idx;
+
+        document.getElementById('texto-paginador').textContent = `${idx + 1} de ${clientesData.length}`;
+        document.getElementById('btn-prev-cliente').disabled = idx === 0;
+        document.getElementById('btn-next-cliente').disabled = idx === clientesData.length - 1;
+
+        document.getElementById('bread-nombre-cliente').textContent = c.nombre;
+        document.getElementById('det-avatar').textContent = c.iniciales;
+        document.getElementById('det-nombre-hero').textContent = c.nombre;
+        document.getElementById('det-tipo-badge').textContent = c.tipo_cliente;
+
+        document.getElementById('det-num-alumno').textContent = c.numero_alumno;
+        document.getElementById('det-num-cursos').textContent = `${c.num_cursos} curso(s)`;
+        document.getElementById('det-total-invertido').textContent =
+            '$' + Number(c.total_invertido || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 }) + ' MXN';
+
+        document.getElementById('det-nombre-info').textContent = c.nombre;
+        document.getElementById('det-telefono').textContent = c.telefono || 'Sin teléfono';
+        document.getElementById('det-correo').textContent = c.correo || 'Sin correo';
+        document.getElementById('det-direccion').textContent = c.direccion || 'No especificada';
+
+        const edadTxt = c.edad ? ` (${c.edad} años)` : '';
+        document.getElementById('det-nacimiento').textContent = (c.fecha_nacimiento_str || 'No registrada') + edadTxt;
+        document.getElementById('det-rfc').textContent = c.rfc || 'No registrado';
+        document.getElementById('det-grado').textContent = c.grado_estudios || 'No especificado';
+        document.getElementById('det-seccion').textContent =
+            c.seccion_mostrar !== 'No aplica' ? `${c.tipo_cliente} · ${c.seccion_mostrar}` : c.tipo_cliente;
+        document.getElementById('det-fecha-alta').textContent = c.fecha_alta_fmt || 'Sin fecha';
+
+        document.getElementById('det-asesor-nombre').textContent = c.vendedor_nombre || 'Sin asignar';
+        document.getElementById('det-asesor-iniciales').textContent = obtenerInicialesTexto(c.vendedor_nombre);
+
+        // Enlaces reales de Llamar, WhatsApp y Correo
+        const telLimpio = (c.telefono || '').replace(/[^\d+]/g, '');
+        document.getElementById('link-llamar').href = telLimpio ? `tel:${telLimpio}` : '#';
+        const telWa = telLimpio.replace(/^\+/, '');
+        const msgWa = encodeURIComponent(`Hola ${c.nombre}, te saludamos del Centro de Estudios Inmobiliarios CCIE.`);
+        document.getElementById('link-whatsapp').href = telWa ? `https://wa.me/${telWa}?text=${msgWa}` : '#';
+        document.getElementById('link-correo').href = c.correo
+            ? `mailto:${c.correo}?subject=${encodeURIComponent('Seguimiento CCIE - AMPI')}`
+            : '#';
+
+        // Formularios de edición y eliminación apuntando a la ruta real
+        document.getElementById('panel-editar-cliente').action = `/clientes/editar/${encodeURIComponent(c.numero_alumno)}`;
+        document.getElementById('form-eliminar-cliente').action = `/clientes/eliminar/${encodeURIComponent(c.numero_alumno)}`;
+
+        document.getElementById('edit-nombre').value = c.nombre || '';
+        document.getElementById('edit-telefono').value = c.telefono || '';
+        document.getElementById('edit-correo').value = c.correo || '';
+        document.getElementById('edit-direccion').value = c.direccion || '';
+        document.getElementById('edit-fecha-nac').value = c.fecha_nacimiento_str || '';
+        document.getElementById('edit-edad').value = c.edad || '';
+        document.getElementById('edit-grado').value = c.grado_estudios || '';
+        document.getElementById('edit-rfc').value = c.rfc || '';
+        document.getElementById('panel-editar-cliente').hidden = true;
+
+        // Renderizar historial real de cursos + registro de conversión
+        const contenedorHist = document.getElementById('lista-historial-cursos');
+        const cursos = c.historial_cursos || [];
+        let htmlHist = '';
+
+        cursos.forEach((cur) => {
+            const montoStr = '$' + Number(cur.monto || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 });
+            htmlHist += `
+                <div class="history-item">
+                    <div class="history-marker">
+                        <span class="dot"></span>
+                        <span class="line"></span>
+                    </div>
+                    <div class="history-box">
+                        <span class="time-tag">${cur.fecha} · ${cur.tipo}</span>
+                        <h4>${cur.curso}</h4>
+                        <p>Monto: <strong>${montoStr}</strong> · Descuento: ${cur.descuento} · Asesor: ${cur.vendedor}</p>
+                    </div>
+                </div>
+            `;
+        });
+
+        htmlHist += `
+            <div class="history-item">
+                <div class="history-marker">
+                    <span class="dot"></span>
+                </div>
+                <div class="history-box">
+                    <span class="time-tag">${c.fecha_alta_fmt || 'Registro inicial'}</span>
+                    <h4>Cliente registrado (${c.numero_alumno})</h4>
+                    <p>${cursos.length === 0 ? 'Aún no tiene cursos registrados en ventas.' : 'Alta oficial en el catálogo de alumnos CCIE.'}</p>
+                </div>
+            </div>
+        `;
+        contenedorHist.innerHTML = htmlHist;
+    }
+
+    function toggleEditarPanel() {
+        const panel = document.getElementById('panel-editar-cliente');
+        panel.hidden = !panel.hidden;
+    }
+
+    function confirmarEliminarCliente() {
+        const c = clientesData[indiceActual];
+        const nombre = c ? c.nombre : 'este cliente';
+        return confirm(`¿Eliminar al cliente '${nombre}'?\n\nADVERTENCIA: Esto también eliminará permanentemente todo su historial de ventas y cursos.`);
+    }
+</script>
+{% endblock %}
