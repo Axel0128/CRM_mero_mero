@@ -3,7 +3,16 @@ from datetime import datetime
 from flask import Flask, render_template, request, redirect, url_for, session, flash
 from werkzeug.utils import secure_filename
 
-from config import GRADOS_ESTUDIOS_CLIENTE, TIPOS_CURSO
+from config import (
+    GRADOS_ESTUDIOS_CLIENTE,
+    TIPOS_CURSO,
+    TIPOS_PROSPECTO,
+    ESTADOS_PROSPECTO,
+    OPCIONES_EXPERIENCIA,
+    ACCIONES_SEGUIMIENTO,
+    OPCIONES_SCORING,
+    SECCIONES_AMPI,
+)
 from database import DatabaseManager
 from services.auth_service import AuthService
 from services.prospectos_service import ProspectosService
@@ -36,7 +45,7 @@ dashboard_service = DashboardService(db)
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if "user" in session:
-        return redirect(url_for("panel"))
+        return redirect(url_for("inicio"))
 
     if request.method == "POST":
         email = request.form.get("email", "").strip()
@@ -44,19 +53,232 @@ def login():
 
         if auth_service.login(email, password):
             session["user"] = auth_service.get_current_user()
-            return redirect(url_for("panel"))
+            return redirect(url_for("inicio"))
         else:
             flash(auth_service.last_error or "Correo o contraseña incorrectos")
 
     return render_template("login.html")
 
 
+# ==================== PANTALLA DE INICIO (INDEX) ====================
+@app.route("/inicio")
 @app.route("/panel")
-def panel():
+def inicio():
     if "user" not in session:
         return redirect(url_for("login"))
 
-    return render_template("panel.html", user=session["user"])
+    datos_inicio = dashboard_service.obtener_datos_inicio_web(session["user"])
+    return render_template(
+        "inicio.html",
+        user=session["user"],
+        datos=datos_inicio
+    )
+
+
+# ==================== SECCIÓN DE PROSPECTOS ====================
+@app.route("/prospectos")
+def prospectos():
+    if "user" not in session:
+        return redirect(url_for("login"))
+
+    es_asesor = session["user"]["perfil"] == "asesor"
+    vendedor_id = session["user"]["id"] if es_asesor else None
+
+    lista_prospectos = prospectos_service.obtener_prospectos_web(vendedor_id)
+    vendedores = usuarios_service.obtener_vendedores()
+
+    return render_template(
+        "prospectos.html",
+        user=session["user"],
+        prospectos=lista_prospectos,
+        vendedores=vendedores,
+        tipos_prospecto=TIPOS_PROSPECTO,
+        estados_prospecto=[e for e in ESTADOS_PROSPECTO if e != "Cerrado"],
+        opciones_experiencia=OPCIONES_EXPERIENCIA,
+        acciones_seguimiento=ACCIONES_SEGUIMIENTO,
+        opciones_scoring=OPCIONES_SCORING,
+        secciones_ampi=SECCIONES_AMPI
+    )
+
+
+@app.route("/prospectos/crear", methods=["POST"])
+def crear_prospecto():
+    if "user" not in session:
+        return redirect(url_for("login"))
+
+    try:
+        es_asesor = session["user"]["perfil"] == "asesor"
+        vendedor_id = session["user"]["id"] if es_asesor else (request.form.get("vendedor_id") or None)
+        if vendedor_id:
+            vendedor_id = int(vendedor_id)
+
+        fecha_nac_raw = request.form.get("fecha_nacimiento", "").strip()
+        fecha_nac = None
+        if fecha_nac_raw:
+            try:
+                fecha_nac = datetime.strptime(fecha_nac_raw, "%Y-%m-%d").strftime("%d/%m/%Y")
+            except ValueError:
+                fecha_nac = fecha_nac_raw
+
+        data = {
+            "nombre": request.form.get("nombre", "").strip(),
+            "apellido_paterno": request.form.get("apellido_paterno", "").strip(),
+            "apellido_materno": request.form.get("apellido_materno", "").strip(),
+            "telefono": request.form.get("telefono", "").strip(),
+            "correo": request.form.get("correo", "").strip(),
+            "direccion": request.form.get("direccion", "").strip(),
+            "fecha_nacimiento": fecha_nac,
+            "edad": request.form.get("edad", "").strip() or None,
+            "grado_estudios": request.form.get("grado_estudios", "Sin experiencia"),
+            "rfc": request.form.get("rfc", "").strip(),
+            "tipo_prospecto": request.form.get("tipo_prospecto", "No Asociado"),
+            "numero_seccion": request.form.get("numero_seccion", "").strip(),
+            "nombre_seccion": request.form.get("nombre_seccion", "").strip(),
+            "vendedor_id": vendedor_id,
+            "estado": request.form.get("estado", "Nuevo")
+        }
+        prospectos_service.crear_prospecto(data)
+        flash("Prospecto registrado correctamente.", "success")
+    except ValueError as ve:
+        flash(str(ve), "danger")
+    except Exception as e:
+        flash(f"Error al registrar prospecto: {e}", "danger")
+
+    return redirect(url_for("prospectos"))
+
+
+@app.route("/prospectos/editar/<int:prospecto_id>", methods=["POST"])
+def editar_prospecto(prospecto_id):
+    if "user" not in session:
+        return redirect(url_for("login"))
+
+    try:
+        es_asesor = session["user"]["perfil"] == "asesor"
+        vendedor_id = session["user"]["id"] if es_asesor else (request.form.get("vendedor_id") or None)
+        if vendedor_id:
+            vendedor_id = int(vendedor_id)
+
+        fecha_nac_raw = request.form.get("fecha_nacimiento", "").strip()
+        fecha_nac = None
+        if fecha_nac_raw:
+            try:
+                fecha_nac = datetime.strptime(fecha_nac_raw, "%Y-%m-%d").strftime("%d/%m/%Y")
+            except ValueError:
+                fecha_nac = fecha_nac_raw
+
+        data = {
+            "nombre": request.form.get("nombre", "").strip(),
+            "apellido_paterno": request.form.get("apellido_paterno", "").strip(),
+            "apellido_materno": request.form.get("apellido_materno", "").strip(),
+            "telefono": request.form.get("telefono", "").strip(),
+            "correo": request.form.get("correo", "").strip(),
+            "direccion": request.form.get("direccion", "").strip(),
+            "fecha_nacimiento": fecha_nac,
+            "edad": request.form.get("edad", "").strip() or None,
+            "grado_estudios": request.form.get("grado_estudios", "Sin experiencia"),
+            "rfc": request.form.get("rfc", "").strip(),
+            "tipo_prospecto": request.form.get("tipo_prospecto", "No Asociado"),
+            "numero_seccion": request.form.get("numero_seccion", "").strip(),
+            "nombre_seccion": request.form.get("nombre_seccion", "").strip(),
+            "vendedor_id": vendedor_id,
+            "estado": request.form.get("estado", "Nuevo")
+        }
+        prospectos_service.actualizar_prospecto(prospecto_id, data)
+        flash("Datos del prospecto actualizados correctamente.", "success")
+    except ValueError as ve:
+        flash(str(ve), "danger")
+    except Exception as e:
+        flash(f"Error al actualizar prospecto: {e}", "danger")
+
+    return redirect(url_for("prospectos"))
+
+
+@app.route("/prospectos/seguimiento/<int:prospecto_id>", methods=["POST"])
+def registrar_seguimiento_prospecto(prospecto_id):
+    if "user" not in session:
+        return redirect(url_for("login"))
+
+    try:
+        nuevo_estado = request.form.get("estado", "").strip()
+        accion_realizada = request.form.get("accion_realizada", "").strip()
+        comentarios = request.form.get("comentarios", "").strip()
+        proxima_accion = request.form.get("proxima_accion", "Sin acción pendiente (Finalizado)")
+        fecha_str = request.form.get("fecha_proxima", "").strip()
+        hora_str = request.form.get("hora_proxima", "11:00").strip() or "11:00"
+
+        nota_completa = f"[{accion_realizada}] {comentarios}" if accion_realizada else comentarios
+
+        fecha_dt = None
+        if proxima_accion != "Sin acción pendiente (Finalizado)":
+            if not fecha_str:
+                fecha_str = datetime.now().strftime("%Y-%m-%d")
+            fecha_dt = datetime.strptime(f"{fecha_str} {hora_str}", "%Y-%m-%d %H:%M")
+
+        prospectos_service.registrar_seguimiento(prospecto_id, nota_completa, proxima_accion, fecha_dt)
+
+        if nuevo_estado:
+            prospectos_service.actualizar_estado(prospecto_id, nuevo_estado)
+
+        flash("Seguimiento comercial y próxima acción guardados correctamente.", "success")
+    except ValueError as ve:
+        flash(str(ve), "danger")
+    except Exception as e:
+        flash(f"Error al guardar seguimiento: {e}", "danger")
+
+    return redirect(url_for("prospectos"))
+
+
+@app.route("/prospectos/scoring/<int:prospecto_id>", methods=["POST"])
+def guardar_scoring_prospecto(prospecto_id):
+    if "user" not in session:
+        return redirect(url_for("login"))
+
+    try:
+        puntos_lista = request.form.getlist("criterios")
+        total_puntos = sum(int(p) for p in puntos_lista)
+        prospectos_service.guardar_scoring(prospecto_id, total_puntos)
+        flash(f"Lead Scoring actualizado: {total_puntos} puntos.", "success")
+    except Exception as e:
+        flash(f"Error al actualizar puntuación: {e}", "danger")
+
+    return redirect(url_for("prospectos"))
+
+
+@app.route("/prospectos/convertir/<int:prospecto_id>", methods=["POST"])
+def convertir_prospecto(prospecto_id):
+    if "user" not in session:
+        return redirect(url_for("login"))
+
+    try:
+        res = prospectos_service.convertir_a_cliente(prospecto_id)
+        if res.get("exito"):
+            flash(
+                f"¡{res['nombre']} fue convertido a Cliente! N° de Alumno: {res['numero_alumno']} ({res['tipo_cliente']}).",
+                "success"
+            )
+        else:
+            flash(res.get("mensaje", "El prospecto ya fue convertido."), "info")
+    except Exception as e:
+        flash(f"Error al convertir a cliente: {e}", "danger")
+
+    return redirect(url_for("prospectos"))
+
+
+@app.route("/prospectos/papelera/<int:prospecto_id>", methods=["POST"])
+def enviar_prospecto_a_papelera(prospecto_id):
+    if "user" not in session:
+        return redirect(url_for("login"))
+
+    try:
+        motivo = request.form.get("motivo", "").strip()
+        prospectos_service.enviar_a_papelera(prospecto_id, motivo, session["user"])
+        flash("Prospecto enviado a la papelera del Administrador para auditoría.", "danger")
+    except ValueError as ve:
+        flash(str(ve), "danger")
+    except Exception as e:
+        flash(f"Error al enviar a papelera: {e}", "danger")
+
+    return redirect(url_for("prospectos"))
 
 
 # ==================== SECCIÓN DE CLIENTES (VISTA DE ADMINISTRADOR) ====================
@@ -66,7 +288,7 @@ def clientes():
         return redirect(url_for("login"))
 
     if session["user"]["perfil"] != "administrador":
-        return redirect(url_for("panel"))
+        return redirect(url_for("inicio"))
 
     lista_clientes = clientes_service.obtener_clientes_detalle_web()
     return render_template(
@@ -124,7 +346,7 @@ def cursos():
         return redirect(url_for("login"))
 
     if session["user"]["perfil"] != "administrador":
-        return redirect(url_for("panel"))
+        return redirect(url_for("inicio"))
 
     lista_cursos = cursos_service.obtener_cursos_detalle_web()
     return render_template(
@@ -208,7 +430,7 @@ def usuarios():
         return redirect(url_for("login"))
 
     if session["user"]["perfil"] != "administrador":
-        return redirect(url_for("panel"))
+        return redirect(url_for("inicio"))
 
     lista_usuarios = usuarios_service.obtener_usuarios_web()
     activos = sum(1 for u in lista_usuarios if u.get("estado_acceso") == "Activa")
@@ -302,7 +524,7 @@ def dashboard():
         return redirect(url_for("login"))
 
     if session["user"]["perfil"] != "administrador":
-        return redirect(url_for("panel"))
+        return redirect(url_for("inicio"))
 
     datos_dashboard = dashboard_service.obtener_datos_dashboard_admin_web()
     meta_actual = usuarios_service.obtener_meta_general()
@@ -337,7 +559,7 @@ def papelera():
         return redirect(url_for("login"))
 
     if session["user"]["perfil"] != "administrador":
-        return redirect(url_for("panel"))
+        return redirect(url_for("inicio"))
 
     datos_papelera = prospectos_service.obtener_datos_papelera()
     vendedores = usuarios_service.obtener_vendedores()

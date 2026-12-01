@@ -55,6 +55,121 @@ class ProspectosService:
 
         return prospectos
 
+    def obtener_prospectos_web(self, vendedor_id=None):
+        """Devuelve los prospectos activos listos para renderizar y serializar a JSON en la vista web."""
+        prospectos = self.obtener_prospectos_activos(vendedor_id)
+        resultado = []
+
+        for p in prospectos:
+            nombre_completo = (
+                f"{p['nombre']} {p.get('apellido_paterno') or ''} {p.get('apellido_materno') or ''}"
+            ).strip()
+            partes = nombre_completo.split()
+            iniciales = (partes[0][0] + partes[1][0]).upper() if len(partes) > 1 else nombre_completo[:2].upper()
+
+            score = int(p.get('puntuacion') or 0)
+            if score >= 60:
+                nivel_interes = 'Alto'
+                termometro = 'Caliente'
+                probabilidad = '80 %'
+            elif score >= 30:
+                nivel_interes = 'Medio'
+                termometro = 'Tibio'
+                probabilidad = '50 %'
+            else:
+                nivel_interes = 'Bajo'
+                termometro = 'Frío'
+                probabilidad = '25 %'
+
+            # Parseamos la bitácora línea por línea para la línea de tiempo visual
+            bitacora_raw = (p.get('bitacora') or '').strip()
+            historial = []
+            if bitacora_raw:
+                for linea in reversed(bitacora_raw.split('\n')):
+                    linea = linea.strip()
+                    if not linea:
+                        continue
+                    fecha_ev = 'Registro'
+                    detalle_ev = linea
+                    if linea.startswith('[') and ']' in linea:
+                        idx_cierre = linea.index(']')
+                        fecha_ev = linea[1:idx_cierre].strip()
+                        detalle_ev = linea[idx_cierre + 1:].strip()
+                    low = detalle_ev.lower()
+                    if 'whatsapp' in low:
+                        tipo_ev = 'WhatsApp'
+                    elif 'llam' in low:
+                        tipo_ev = 'Llamada'
+                    elif 'correo' in low or 'mail' in low:
+                        tipo_ev = 'Correo'
+                    elif 'reunión' in low or 'cita' in low:
+                        tipo_ev = 'Cita'
+                    else:
+                        tipo_ev = 'Nota'
+                    historial.append({
+                        'fecha': fecha_ev,
+                        'tipo': tipo_ev,
+                        'titulo': f'Seguimiento ({tipo_ev})',
+                        'detalle': detalle_ev
+                    })
+
+            fecha_reg_obj = p.get('fecha_registro')
+            fecha_reg_fmt = fecha_reg_obj.strftime('%d/%m/%Y') if hasattr(fecha_reg_obj, 'strftime') else str(fecha_reg_obj or '')
+
+            historial.append({
+                'fecha': fecha_reg_fmt or 'Alta',
+                'tipo': 'Registro',
+                'titulo': 'Prospecto registrado en CRM',
+                'detalle': f"Tipo: {p['tipo_mostrar']} · Vendedor: {p.get('vendedor') or 'Sin asignar'}"
+            })
+
+            f_prox = p.get('fecha_proxima_accion')
+            prox_fecha_iso = f_prox.strftime('%Y-%m-%d') if hasattr(f_prox, 'strftime') else ''
+            prox_hora_iso = f_prox.strftime('%H:%M') if hasattr(f_prox, 'strftime') else '11:00'
+            prox_mostrar = (
+                f"{p['proxima_accion']} · {p['prox_fecha_fmt']}"
+                if p.get('proxima_accion') and p.get('prox_fecha_fmt')
+                else 'Sin programar'
+            )
+
+            resultado.append({
+                'id': p['id'],
+                'nombre': p['nombre'],
+                'apellido_paterno': p.get('apellido_paterno') or '',
+                'apellido_materno': p.get('apellido_materno') or '',
+                'nombre_completo': nombre_completo,
+                'iniciales': iniciales,
+                'telefono': p.get('telefono') or '',
+                'correo': p.get('correo') or '',
+                'direccion': p.get('direccion') or '',
+                'fecha_nacimiento': str(p['fecha_nacimiento']) if p.get('fecha_nacimiento') else '',
+                'edad': p.get('edad') if p.get('edad') is not None else '',
+                'grado_estudios': p.get('grado_estudios') or 'Sin experiencia',
+                'rfc': p.get('rfc') or '',
+                'vendedor_id': p.get('vendedor_id') or '',
+                'vendedor': p.get('vendedor') or 'Sin asignar',
+                'tipo_prospecto': p.get('tipo_prospecto') or 'No Asociado',
+                'numero_seccion': p.get('numero_seccion') or '',
+                'nombre_seccion': p.get('nombre_seccion') or '',
+                'tipo_mostrar': p['tipo_mostrar'],
+                'estado': p.get('estado') or 'Nuevo',
+                'estado_mostrar': p['estado_mostrar'],
+                'puntuacion': score,
+                'nivel_interes': nivel_interes,
+                'termometro': termometro,
+                'probabilidad': probabilidad,
+                'proxima_accion': p.get('proxima_accion') or '',
+                'prox_fecha_iso': prox_fecha_iso,
+                'prox_hora_iso': prox_hora_iso,
+                'proximo_seguimiento': prox_mostrar,
+                'bitacora': bitacora_raw,
+                'seguimiento_mostrar': p['seguimiento_mostrar'],
+                'fecha_registro': fecha_reg_fmt,
+                'historial': historial
+            })
+
+        return resultado
+
     def obtener_prospecto_por_id(self, prospecto_id):
         return self.db.fetch_one_dict("SELECT * FROM prospectos WHERE id = ?", (prospecto_id,))
 

@@ -243,6 +243,133 @@ class DashboardService:
             'top_cursos': top_cursos
         }
 
+    def obtener_datos_inicio_web(self, user):
+        """Devuelve la información consolidada para la pantalla de Inicio (index) del usuario logueado."""
+        es_asesor = user.get('perfil') == 'asesor'
+        vendedor_id = user.get('id') if es_asesor else None
+
+        # 1. Datos extendidos del usuario logueado (licencia y vigencia)
+        u_db = self.db.fetch_one_dict("""
+            SELECT id, nombre, email, perfil, meta_ventas,
+                   COALESCE(tipo_licencia, 'Anual Pro') as tipo_licencia,
+                   DATE_FORMAT(vigencia_licencia, '%d/%m/%Y') as vigencia_fmt
+            FROM usuarios WHERE id = ?
+        """, (user['id'],)) or user
+
+        # 2. Agenda de seguimientos programados (prioriza hoy y atrasados; si no hay, muestra próximos)
+        filtro_v = "AND p.vendedor_id = ?" if es_asesor else ""
+        params_v = (vendedor_id,) if es_asesor else ()
+
+        seguimientos = self.db.fetch_all_dict(f"""
+            SELECT p.id, p.nombre, p.apellido_paterno, p.proxima_accion, p.estado,
+                   DATE_FORMAT(p.fecha_proxima_accion, '%d/%m/%Y %H:%i') as fecha_hora_fmt,
+                   DATE_FORMAT(p.fecha_proxima_accion, '%H:%i hrs.') as hora_fmt,
+                   CASE
+                       WHEN DATE(p.fecha_proxima_accion) < CURDATE() THEN 'ATRASADO'
+                       WHEN DATE(p.fecha_proxima_accion) = CURDATE() THEN 'HOY'
+                       ELSE 'PRÓXIMO'
+                   END as urgencia
+            FROM prospectos p
+            WHERE p.estado NOT IN ('Cerrado', 'Papelera')
+              AND p.proxima_accion IS NOT NULL
+              AND p.fecha_proxima_accion IS NOT NULL
+              {filtro_v}
+            ORDER BY p.fecha_proxima_accion ASC
+            LIMIT 5
+        """, params_v)
+
+        for s in seguimientos:
+            s['prospecto_nombre'] = f"{s['nombre']} {s.get('apellido_paterno') or ''}".strip()
+
+        # 3. Meta de ingresos vs Logrado vs Faltante
+        if es_asesor:
+            meta_total = float(u_db.get('meta_ventas') or 0.0)
+            ing_row = self.db.fetch_one("SELECT COALESCE(SUM(monto), 0) FROM ventas WHERE vendedor_id = ?", (vendedor_id,))
+            logrado = float(ing_row[0]) if ing_row and ing_row[0] else 0.0
+            hoy_row = self.db.fetch_one(
+                "SELECT COUNT(*), COALESCE(SUM(monto), 0) FROM ventas WHERE vendedor_id = ? AND DATE(fecha_venta) = CURDATE()",
+                (vendedor_id,)
+            )
+            mes_row = self.db.fetch_one(
+                "SELECT COUNT(*), COALESCE(SUM(monto), 0) FROM ventas WHERE vendedor_id = ? AND YEAR(fecha_venta)=YEAR(CURDATE()) AND MONTH(fecha_venta)=MONTH(CURDATE())",
+                (vendedor_id,)
+            )
+            p_act_row = self.db.fetch_one(
+                "SELECT COUNT(*) FROM prospectos WHERE vendedor_id = ? AND estado NOT IN ('Cerrado', 'Papelera')",
+                (vendedor_id,)
+            )
+            c_act_row = self.db.fetch_one("SELECT COUNT(*) FROM clientes WHERE vendedor_id = ?", (vendedor_id,))
+        else:
+            meta_row = self.db.fetch_one("SELECT COALESCE(SUM(meta_ventas), 0) FROM usuarios WHERE perfil IN ('asesor', 'directivo', 'administrador')")
+            meta_total = float(meta_row[0]) if meta_row and meta_row[0] else 0.0
+            ing_row = self.db.fetch_one("SELECT COALESCE(SUM(monto), 0) FROM ventas")
+            logrado = float(ing_row[0]) if ing_row and ing_row[0] else 0.0
+            hoy_row = self.db.fetch_one("SELECT COUNT(*), COALESCE(SUM(monto), 0) FROM ventas WHERE DATE(fecha_venta) = CURDATE()")
+            mes_row = self.db.fetch_one("SELECT COUNT(*), COALESCE(SUM(monto), 0) FROM ventas WHERE YEAR(fecha_venta)=YEAR(CURDATE()) AND MONTH(fecha_venta)=MONTH(CURDATE())")
+            p_act_row = self.db.fetch_one("SELECT COUNT(*) FROM prospectos WHERE estado NOT IN ('Cerrado', 'Papelera')")
+            c_act_row = self.db.fetch_one("SELECT COUNT(*) FROM clientes")
+
+        cursos_row = self.db.fetch_one("SELECT COUNT(*) FROM cursos")
+        papelera_row = self.db.fetch_one("SELECT COUNT(*) FROM prospectos WHERE estado = 'Papelera'")
+
+        faltante = max(0.0, meta_total - logrado)
+        pct_meta = round((logrado / meta_total) * 100) if meta_total > 0 else 0
+
+        # 4. Gráfica de ingresos de los últimos 6 meses
+        meses_ref = self._ultimos_6_meses()
+        etiquetas_meses = [et for _, et in meses_ref]
+        if es_asesor:
+            ing_mes_rows = self.db.fetch_all_dict("""
+                SELECT DATE_FORMAT(fecha_venta, '%Y-%m') as mes_key, COALESCE(SUM(monto), 0) as total
+                FROM ventas
+                WHERE vendedor_id = ? AND fecha_venta IS NOT NULL
+                GROUP BY mes_key
+            """, (vendedor_id,))
+        else:
+            ing_mes_rows = self.db.fetch_all_dict("""
+                SELECT DATE_FORMAT(fecha_venta, '%Y-%m') as mes_key, COALESCE(SUM(monto), 0) as total
+                FROM ventas
+                WHERE fecha_venta IS NOT NULL
+                GROUP BY mes_key
+            """)
+
+        mapa_ing = {r['mes_key']: round(float(r['total']), 2) for r in ing_mes_rows}
+        ingresos_mensuales = [mapa_ing.get(k, 0.0) for k, _ in meses_ref]
+
+        return {
+            'usuario': {
+                'nombre': u_db.get('nombre') or user['nombre'],
+                'email': u_db.get('email') or user['email'],
+                'perfil': u_db.get('perfil') or user['perfil'],
+                'tipo_licencia': u_db.get('tipo_licencia') or 'Anual Pro',
+                'vigencia': u_db.get('vigencia_fmt') or 'Vigente'
+            },
+            'seguimientos': seguimientos,
+            'meta': {
+                'objetivo': meta_total,
+                'logrado': logrado,
+                'faltante': faltante,
+                'porcentaje': pct_meta,
+                'barra_pct': min(pct_meta, 100)
+            },
+            'tratos_hoy': {
+                'cantidad': int(hoy_row[0]) if hoy_row and hoy_row[0] else 0,
+                'monto': float(hoy_row[1]) if hoy_row and hoy_row[1] else 0.0,
+                'ventas_mes': int(mes_row[0]) if mes_row and mes_row[0] else 0,
+                'ingresos_mes': float(mes_row[1]) if mes_row and mes_row[1] else 0.0
+            },
+            'grafica': {
+                'meses': etiquetas_meses,
+                'ingresos': ingresos_mensuales
+            },
+            'resumen': {
+                'prospectos_activos': int(p_act_row[0]) if p_act_row and p_act_row[0] else 0,
+                'clientes_activos': int(c_act_row[0]) if c_act_row and c_act_row[0] else 0,
+                'cursos_catalogo': int(cursos_row[0]) if cursos_row and cursos_row[0] else 0,
+                'en_papelera': int(papelera_row[0]) if papelera_row and papelera_row[0] else 0
+            }
+        }
+
     def obtener_datos_dashboard_asesor(self, vendedor_id):
         activos_row = self.db.fetch_one(
             "SELECT COUNT(*) FROM prospectos WHERE vendedor_id = ? AND estado NOT IN ('Cerrado', 'Papelera')",

@@ -1,0 +1,478 @@
+{% extends "base.html" %}
+
+{% block title %}Inicio - CRM Inmobiliario CCIE{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/inicio.css') }}">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+{% set partes_u = datos.usuario.nombre.split() %}
+{% if partes_u|length > 1 %}
+{% set iniciales_u = (partes_u[0][0] ~ partes_u[1][0])|upper %}
+{% else %}
+{% set iniciales_u = datos.usuario.nombre[:2]|upper %}
+{% endif %}
+
+{% if datos.usuario.perfil == 'administrador' %}
+{% set rol_titulo = 'Administrador' %}
+{% set titulo_inicio = 'Inicio del Administrador' %}
+{% elif datos.usuario.perfil == 'directivo' %}
+{% set rol_titulo = 'Directivo CCIE' %}
+{% set titulo_inicio = 'Inicio del Directivo' %}
+{% else %}
+{% set rol_titulo = 'Asesor inmobiliario' %}
+{% set titulo_inicio = 'Inicio del Asesor' %}
+{% endif %}
+
+<!-- ==================== MIGAS DE PAN Y TÍTULO ==================== -->
+<div class="inicio-breadcrumb">
+    <i class="bi bi-house-door"></i>
+    <span>&gt;</span>
+    <span class="current">Inicio</span>
+</div>
+
+<div class="inicio-page-title">
+    <i class="bi bi-house-door-fill"></i>
+    <h2>{{ titulo_inicio }}</h2>
+</div>
+
+<!-- ==================== FILA 1: TARJETA DEL USUARIO + META DE INGRESOS ==================== -->
+<div class="row g-3 mb-3">
+
+    <!-- TARJETA DEL ASESOR / USUARIO -->
+    <div class="col-lg-6">
+        <article class="card-inicio advisor-card">
+            <div class="sparkle-lines" aria-hidden="true">
+                <span></span><span></span><span></span>
+            </div>
+
+            <div class="advisor-top">
+                <div class="advisor-avatar">{{ iniciales_u }}</div>
+                <div class="advisor-identity">
+                    <h3 id="inicioNombreUsuario">{{ datos.usuario.nombre }}</h3>
+                    <span class="badge-rol-inicio" id="inicioRolUsuario">{{ rol_titulo }}</span>
+                </div>
+            </div>
+
+            <div class="advisor-divider"></div>
+
+            <ul class="advisor-contact">
+                <li>
+                    <div class="contact-icon-wrap">
+                        <i class="bi bi-envelope"></i>
+                    </div>
+                    <div class="contact-detail">
+                        <span class="contact-label">Correo electrónico</span>
+                        <div class="contact-value-row">
+                            <span class="text-truncate" id="inicioEmailUsuario">{{ datos.usuario.email }}</span>
+                            <button type="button" class="copy-btn-inicio" id="btnCopiarCorreo" title="Copiar correo">
+                                <i class="bi bi-copy"></i>
+                            </button>
+                        </div>
+                    </div>
+                </li>
+
+                <li>
+                    <div class="contact-icon-wrap">
+                        <i class="bi bi-shield-check"></i>
+                    </div>
+                    <div class="contact-detail">
+                        <span class="contact-label">Licencia y vigencia</span>
+                        <div class="contact-value-row">
+                            <span>{{ datos.usuario.tipo_licencia }} · Vigencia: {{ datos.usuario.vigencia }}</span>
+                        </div>
+                    </div>
+                </li>
+
+                <li>
+                    <div class="contact-icon-wrap">
+                        <i class="bi bi-geo-alt"></i>
+                    </div>
+                    <div class="contact-detail">
+                        <span class="contact-label">Institución</span>
+                        <div class="contact-value-row">
+                            <span id="inicioSedeUsuario">CCIE · AMPI Nacional</span>
+                        </div>
+                    </div>
+                </li>
+            </ul>
+
+            <button type="button" class="btn-share-card" id="btnCompartirTarjeta">
+                <i class="bi bi-share"></i>
+                <span id="textoCompartirTarjeta">Compartir tarjeta de contacto</span>
+            </button>
+        </article>
+    </div>
+
+    <!-- META DE INGRESOS -->
+    <div class="col-lg-6">
+        <article class="card-inicio goal-card">
+            <div>
+                <div class="inicio-card-header">
+                    <div class="inicio-card-title">
+                        <i class="bi bi-bullseye"></i>
+                        <h3>
+                            {% if datos.usuario.perfil == 'asesor' %}
+                            Meta de ingresos del mes
+                            {% else %}
+                            Meta de ingresos global
+                            {% endif %}
+                        </h3>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        {% if datos.usuario.perfil == 'administrador' %}
+                        <a href="/dashboard" class="inicio-link-action">Configurar meta</a>
+                        {% endif %}
+                        <span class="inicio-info-btn" title="Comparativa entre meta configurada e ingresos registrados en MySQL">i</span>
+                    </div>
+                </div>
+
+                <div class="goal-metrics">
+                    <div class="metric-col">
+                        <span class="metric-label">Meta</span>
+                        <span class="pill-green">${{ "{:,.0f}".format(datos.meta.objetivo) }} MXN</span>
+                    </div>
+
+                    <div class="metric-divider"></div>
+
+                    <div class="metric-col">
+                        <span class="metric-label">Logrado</span>
+                        <span class="pill-green">${{ "{:,.0f}".format(datos.meta.logrado) }} MXN</span>
+                    </div>
+
+                    <div class="metric-divider"></div>
+
+                    <div class="metric-col">
+                        <span class="metric-label">Faltante</span>
+                        <span class="pill-gray">${{ "{:,.0f}".format(datos.meta.faltante) }} MXN</span>
+                    </div>
+                </div>
+
+                <div class="progress-wrapper">
+                    <div class="progress-track">
+                        <div class="progress-fill-inicio" id="barraProgresoMeta" data-ancho="{{ datos.meta.barra_pct }}"></div>
+                    </div>
+                    <span class="progress-percent">{{ datos.meta.porcentaje }} %</span>
+                </div>
+            </div>
+
+            <div class="goal-footnote">
+                <span>
+                    <i class="bi bi-calendar-event me-1 text-success"></i>
+                    Acumulado del mes actual: <strong>${{ "{:,.2f}".format(datos.tratos_hoy.ingresos_mes) }} MXN</strong>
+                </span>
+                <span class="fw-semibold text-dark">{{ datos.tratos_hoy.ventas_mes }} venta(s)</span>
+            </div>
+        </article>
+    </div>
+
+</div>
+
+<!-- ==================== FILA 2: SEGUIMIENTO DEL DÍA + TRATOS HOY Y GRÁFICA ==================== -->
+<div class="row g-3 mb-3">
+
+    <!-- SEGUIMIENTO DEL DÍA -->
+    <div class="col-lg-6">
+        <article class="card-inicio timeline-card">
+            <div class="inicio-card-header">
+                <div class="inicio-card-title">
+                    <i class="bi bi-calendar2-check"></i>
+                    <h3>Seguimiento del día</h3>
+                </div>
+                <a href="/prospectos" class="inicio-link-action">Ver agenda / prospectos</a>
+            </div>
+
+            {% if datos.seguimientos %}
+            <div class="timeline-list-inicio">
+                {% for s in datos.seguimientos %}
+                {% set acc_low = (s.proxima_accion or '')|lower %}
+                <div class="timeline-row">
+                    <div class="timeline-marker">
+                        <span class="dot {% if s.urgencia == 'ATRASADO' %}urgente{% endif %}"></span>
+                        <span class="line"></span>
+                    </div>
+                    <a href="/prospectos?ver={{ s.id }}" class="timeline-box" title="Abrir ficha de {{ s.prospecto_nombre }}">
+                        <div class="timeline-box-icon">
+                            {% if 'llam' in acc_low %}
+                            <i class="bi bi-telephone"></i>
+                            {% elif 'whatsapp' in acc_low %}
+                            <i class="bi bi-whatsapp"></i>
+                            {% elif 'correo' in acc_low %}
+                            <i class="bi bi-envelope"></i>
+                            {% elif 'reunión' in acc_low or 'reunion' in acc_low %}
+                            <i class="bi bi-people"></i>
+                            {% else %}
+                            <i class="bi bi-clock-history"></i>
+                            {% endif %}
+                        </div>
+                        <div class="timeline-box-content">
+                            <div class="timeline-meta">
+                                <span class="time-tag">{{ s.fecha_hora_fmt }}</span>
+                                {% if s.urgencia == 'HOY' %}
+                                <span class="badge-urgencia hoy">Hoy</span>
+                                {% elif s.urgencia == 'ATRASADO' %}
+                                <span class="badge-urgencia atrasado">Atrasado</span>
+                                {% else %}
+                                <span class="badge-urgencia proximo">Próximo</span>
+                                {% endif %}
+                            </div>
+                            <h4>{{ s.proxima_accion }}</h4>
+                            <p>Con {{ s.prospecto_nombre }} · Estado: {{ s.estado }}</p>
+                        </div>
+                        <i class="bi bi-chevron-right text-muted"></i>
+                    </a>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="timeline-empty my-auto">
+                <i class="bi bi-check2-circle d-block mb-2"></i>
+                <div class="fw-semibold text-dark mb-1">Sin seguimientos pendientes</div>
+                <p class="small texto-secundario mb-3">
+                    Cuando programes una llamada, WhatsApp o reunión en un prospecto, aparecerá aquí automáticamente.
+                </p>
+                <a href="/prospectos" class="btn btn-sm btn-success rounded-pill px-3">
+                    <i class="bi bi-people me-1"></i> Ir a Prospectos
+                </a>
+            </div>
+            {% endif %}
+        </article>
+    </div>
+
+    <!-- COLUMNA DERECHA: TRATOS CERRADOS HOY + GRÁFICA DE INGRESOS MENSUALES -->
+    <div class="col-lg-6 d-flex flex-column gap-3">
+
+        <!-- TRATOS CERRADOS HOY -->
+        <article class="card-inicio">
+            <div class="sparkle-lines" aria-hidden="true">
+                <span></span><span></span><span></span>
+            </div>
+
+            <div class="inicio-card-header">
+                <div class="inicio-card-title">
+                    <i class="bi bi-award"></i>
+                    <h3>Tratos cerrados hoy</h3>
+                </div>
+            </div>
+
+            <div class="deals-body">
+                <div class="deals-count-box">{{ datos.tratos_hoy.cantidad }}</div>
+                <div class="deals-divider"></div>
+                <div class="deals-amount">
+                    <span class="deals-amount-label">Monto total generado hoy</span>
+                    <div>
+                        <span class="pill-green large">${{ "{:,.2f}".format(datos.tratos_hoy.monto) }} MXN</span>
+                    </div>
+                </div>
+            </div>
+        </article>
+
+        <!-- GRÁFICA DE INGRESOS MENSUALES -->
+        <article class="card-inicio flex-grow-1">
+            <div class="inicio-card-header">
+                <div class="inicio-card-title">
+                    <i class="bi bi-bar-chart-fill"></i>
+                    <h3>
+                        {% if datos.usuario.perfil == 'asesor' %}
+                        Ingresos mensuales del asesor
+                        {% else %}
+                        Ingresos mensuales del equipo
+                        {% endif %}
+                    </h3>
+                </div>
+                <span class="inicio-info-btn" title="Histórico real de ventas de los últimos 6 meses">i</span>
+            </div>
+
+            <div class="caja-grafica-inicio">
+                <canvas id="graficaIngresosInicio"></canvas>
+            </div>
+        </article>
+
+    </div>
+
+</div>
+
+<!-- ==================== FILA 3: BARRA DE RESUMEN GENERAL ==================== -->
+<section class="card-inicio summary-bar">
+    <div class="summary-title">
+        <i class="bi bi-graph-up"></i>
+        <h3>Resumen general</h3>
+    </div>
+
+    <div class="summary-divider"></div>
+
+    <a href="/prospectos" class="summary-stat" title="Ver todos los prospectos activos">
+        <i class="bi bi-funnel"></i>
+        <div class="stat-info">
+            <span class="stat-info-label">Prospectos activos</span>
+            <span class="stat-pill">{{ datos.resumen.prospectos_activos }}</span>
+        </div>
+    </a>
+
+    <div class="summary-divider"></div>
+
+    {% if datos.usuario.perfil == 'administrador' %}
+    <a href="/clientes" class="summary-stat" title="Ir al directorio de clientes">
+        <i class="bi bi-person-check"></i>
+        <div class="stat-info">
+            <span class="stat-info-label">Clientes activos</span>
+            <span class="stat-pill">{{ datos.resumen.clientes_activos }}</span>
+        </div>
+    </a>
+    {% else %}
+    <div class="summary-stat">
+        <i class="bi bi-person-check"></i>
+        <div class="stat-info">
+            <span class="stat-info-label">Clientes activos</span>
+            <span class="stat-pill">{{ datos.resumen.clientes_activos }}</span>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="summary-divider"></div>
+
+    {% if datos.usuario.perfil == 'administrador' %}
+    <a href="/cursos" class="summary-stat" title="Ir al catálogo de cursos CCIE">
+        <i class="bi bi-mortarboard"></i>
+        <div class="stat-info">
+            <span class="stat-info-label">Cursos en catálogo</span>
+            <span class="stat-pill">{{ datos.resumen.cursos_catalogo }}</span>
+        </div>
+    </a>
+    {% else %}
+    <div class="summary-stat">
+        <i class="bi bi-mortarboard"></i>
+        <div class="stat-info">
+            <span class="stat-info-label">Cursos en catálogo</span>
+            <span class="stat-pill">{{ datos.resumen.cursos_catalogo }}</span>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if datos.usuario.perfil == 'administrador' %}
+    <div class="summary-divider"></div>
+
+    <a href="/papelera" class="summary-stat" title="Revisar prospectos en papelera">
+        <i class="bi bi-trash3"></i>
+        <div class="stat-info">
+            <span class="stat-info-label">En papelera</span>
+            <span class="stat-pill rojo">{{ datos.resumen.en_papelera }}</span>
+        </div>
+    </a>
+    {% endif %}
+</section>
+
+<!-- Datos JSON seguros para Chart.js (cero Jinja dentro de JS) -->
+<script type="application/json" id="datosInicioGrafica">{{ datos.grafica | tojson }}</script>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    (function () {
+        // 1. Aplicar ancho de barra de progreso de meta desde data-ancho
+        const barra = document.getElementById('barraProgresoMeta');
+        if (barra) {
+            const pct = Number(barra.dataset.ancho || 0);
+            barra.style.width = Math.max(0, Math.min(100, pct)) + '%';
+        }
+
+        // 2. Copiar correo del usuario
+        const btnCopiar = document.getElementById('btnCopiarCorreo');
+        if (btnCopiar) {
+            btnCopiar.addEventListener('click', function () {
+                const correo = document.getElementById('inicioEmailUsuario').textContent.trim();
+                navigator.clipboard.writeText(correo).then(function () {
+                    btnCopiar.innerHTML = '<i class="bi bi-check2 text-success"></i>';
+                    setTimeout(function () {
+                        btnCopiar.innerHTML = '<i class="bi bi-copy"></i>';
+                    }, 1800);
+                });
+            });
+        }
+
+        // 3. Compartir / copiar tarjeta de contacto
+        const btnShare = document.getElementById('btnCompartirTarjeta');
+        if (btnShare) {
+            btnShare.addEventListener('click', function () {
+                const nombre = document.getElementById('inicioNombreUsuario').textContent.trim();
+                const rol = document.getElementById('inicioRolUsuario').textContent.trim();
+                const email = document.getElementById('inicioEmailUsuario').textContent.trim();
+                const sede = document.getElementById('inicioSedeUsuario').textContent.trim();
+                const texto = `Tarjeta de contacto CCIE:\n${nombre} - ${rol}\nCorreo: ${email}\nInstitución: ${sede}`;
+
+                navigator.clipboard.writeText(texto).then(function () {
+                    const span = document.getElementById('textoCompartirTarjeta');
+                    const original = span.textContent;
+                    span.textContent = '¡Tarjeta copiada al portapapeles!';
+                    setTimeout(function () {
+                        span.textContent = original;
+                    }, 2200);
+                });
+            });
+        }
+
+        // 4. Gráfica de ingresos de los últimos 6 meses (Chart.js)
+        const nodoJson = document.getElementById('datosInicioGrafica');
+        const canvas = document.getElementById('graficaIngresosInicio');
+        if (nodoJson && canvas && typeof Chart !== 'undefined') {
+            const datosGrafica = JSON.parse(nodoJson.textContent);
+            const meses = datosGrafica.meses || [];
+            const ingresos = datosGrafica.ingresos || [];
+
+            const colores = ingresos.map(function (_, idx) {
+                return idx === ingresos.length - 1 ? '#086B0C' : '#A8CCB2';
+            });
+
+            new Chart(canvas, {
+                type: 'bar',
+                data: {
+                    labels: meses,
+                    datasets: [{
+                        label: 'Ingresos (MXN)',
+                        data: ingresos,
+                        backgroundColor: colores,
+                        borderRadius: 7,
+                        maxBarThickness: 38
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function (ctx) {
+                                    const val = Number(ctx.raw || 0);
+                                    return '$' + val.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' MXN';
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#62676D', font: { size: 12, weight: '600' } }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#EDF0F4' },
+                            ticks: {
+                                color: '#62676D',
+                                font: { size: 11 },
+                                callback: function (val) {
+                                    if (val >= 1000000) return '$' + (val / 1000000).toFixed(1) + 'M';
+                                    if (val >= 1000) return '$' + (val / 1000).toFixed(0) + 'k';
+                                    return '$' + val;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    })();
+</script>
+{% endblock %}

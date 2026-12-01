@@ -1,0 +1,1335 @@
+{% extends "base.html" %}
+
+{% block title %}Prospectos - CRM Inmobiliario CCIE{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/prospectos.css') }}">
+{% endblock %}
+
+{% block content %}
+<!-- Mensajes flash del servidor -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+<div class="mb-3">
+    {% for category, msg in messages %}
+    {% set bs_cat = category if category in ['success', 'danger', 'warning', 'info'] else 'info' %}
+    <div class="alert alert-{{ bs_cat }} alert-dismissible fade show rounded-3 small mb-2" role="alert">
+        {{ msg }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+{% endwith %}
+
+<!-- ================================================================ -->
+<!-- VISTA 1: DIRECTORIO DE PROSPECTOS                                -->
+<!-- ================================================================ -->
+<div id="vista-lista-prospectos">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb mb-1 small">
+                    <li class="breadcrumb-item">
+                        <a href="/inicio" class="text-decoration-none text-muted">
+                            <i class="bi bi-house-door me-1"></i>Inicio
+                        </a>
+                    </li>
+                    <li class="breadcrumb-item active text-success fw-semibold" aria-current="page">
+                        Prospectos
+                    </li>
+                </ol>
+            </nav>
+            <h2 class="fw-bold mb-0 fs-4 text-dark">
+                {% if user.perfil == 'asesor' %}Mis Prospectos{% else %}Directorio de Prospectos{% endif %}
+            </h2>
+        </div>
+
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-crm-primary" id="btnAbrirNuevoProspecto">
+                <i class="bi bi-person-plus-fill"></i>
+                <span>Nuevo Prospecto</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Barra de búsqueda y filtro -->
+    <div class="crm-card p-3 mb-3">
+        <div class="row g-2 align-items-center">
+            <div class="col-md-5">
+                <div class="input-group">
+                    <span class="input-group-text bg-white border-end-0 text-muted">
+                        <i class="bi bi-search"></i>
+                    </span>
+                    <input type="text"
+                           id="buscador-prospectos"
+                           class="form-control border-start-0 ps-0"
+                           placeholder="Buscar por nombre, teléfono, correo, sección o asesor...">
+                </div>
+            </div>
+            <div class="col-md-4">
+                <select id="filtro-estado" class="form-select text-muted">
+                    <option value="">Todos los estados</option>
+                    {% for est in estados_prospecto %}
+                    <option value="{{ est }}">{{ est }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3 text-md-end text-muted small">
+                Mostrando <strong id="total-prospectos-badge" class="text-dark">{{ prospectos|length }}</strong> prospectos activos
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabla principal de prospectos -->
+    <div class="crm-card overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-prospectos mb-0" id="tabla-prospectos">
+                <thead>
+                    <tr>
+                        <th>Prospecto</th>
+                        <th>Contacto</th>
+                        <th>Tipo / Sección AMPI</th>
+                        <th>Estado</th>
+                        <th>Asesor</th>
+                        <th>Próximo Seguimiento</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="tbody-prospectos">
+                    <!-- Renderizado dinámicamente desde el JSON real de MySQL -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ================================================================ -->
+<!-- VISTA 2: FICHA DETALLADA DEL PROSPECTO                           -->
+<!-- ================================================================ -->
+<div id="vista-detalle-prospecto" class="d-none">
+
+    <!-- Barra superior con botón volver y paginador secuencial -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+        <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" id="btnVolverLista">
+                <i class="bi bi-arrow-left me-1"></i> Volver a la lista
+            </button>
+            <nav aria-label="breadcrumb" class="d-none d-sm-block ms-2">
+                <ol class="breadcrumb mb-0 small">
+                    <li class="breadcrumb-item">
+                        <a href="/inicio" class="text-decoration-none text-muted">Inicio</a>
+                    </li>
+                    <li class="breadcrumb-item">
+                        <a href="#" class="text-decoration-none text-muted" id="linkBreadcrumbLista">Prospectos</a>
+                    </li>
+                    <li class="breadcrumb-item active text-success fw-semibold" id="detalle-breadcrumb-nombre">
+                        Ficha del Prospecto
+                    </li>
+                </ol>
+            </nav>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-circle btn-paginador-circ" id="btnPrevProspecto" title="Prospecto anterior">
+                <i class="bi bi-chevron-left"></i>
+            </button>
+            <span class="small text-muted fw-semibold" id="detalle-paginador">1 de 1</span>
+            <button type="button" class="btn btn-sm btn-outline-secondary rounded-circle btn-paginador-circ" id="btnNextProspecto" title="Siguiente prospecto">
+                <i class="bi bi-chevron-right"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Cabecera Principal del Prospecto -->
+    <div class="crm-card p-4 mb-3">
+        <div class="row align-items-center g-3">
+            <div class="col-lg-7 d-flex align-items-center gap-3">
+                <div class="avatar-circle" id="detalle-avatar">--</div>
+                <div class="min-w-0">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <h3 class="fw-bold mb-0 text-dark" id="detalle-nombre">-</h3>
+                        <span class="badge-estado badge-nuevo" id="detalle-badge-estado">-</span>
+                    </div>
+                    <div class="text-muted small mt-1 d-flex align-items-center gap-2 flex-wrap">
+                        <span><i class="bi bi-tag me-1"></i><span id="detalle-tipo">-</span></span>
+                        <span>•</span>
+                        <span>
+                            <i class="bi bi-star-fill text-warning me-1"></i>
+                            Score: <strong id="detalle-score-badge">0 pts</strong>
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-5 d-flex justify-content-lg-end align-items-center gap-2 flex-wrap">
+                <button type="button" class="btn btn-crm-primary" id="btnDetalleSeguimiento">
+                    <i class="bi bi-journal-plus"></i> Actualizar seguimiento
+                </button>
+                <button type="button" class="btn btn-crm-outline" id="btnDetalleConvertir">
+                    <i class="bi bi-person-check"></i> Convertir a cliente
+                </button>
+
+                <div class="dropdown">
+                    <button class="btn-dots-menu" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Más opciones">
+                        <i class="bi bi-three-dots-vertical"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end dropdown-menu-custom">
+                        <li>
+                            <a class="dropdown-item dropdown-item-custom" href="#" id="menuDetalleEditar">
+                                <i class="bi bi-pencil text-primary"></i> Editar datos
+                            </a>
+                        </li>
+                        <li>
+                            <a class="dropdown-item dropdown-item-custom" href="#" id="menuDetalleScoring">
+                                <i class="bi bi-star text-warning"></i> Lead Scoring (Puntuar)
+                            </a>
+                        </li>
+                        <li><hr class="dropdown-divider my-1"></li>
+                        <li>
+                            <a class="dropdown-item dropdown-item-custom dropdown-item-danger" href="#" id="menuDetallePapelera">
+                                <i class="bi bi-trash3 text-danger"></i> Enviar a papelera
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4 Chips de Métricas Rápidas -->
+        <div class="d-flex flex-wrap gap-3 mt-4 pt-3 border-top">
+            <div class="kpi-chip">
+                <div class="kpi-icon kpi-icon-verde">
+                    <i class="bi bi-bar-chart-line"></i>
+                </div>
+                <div>
+                    <small class="text-muted d-block">Nivel de interés</small>
+                    <strong class="fs-6 text-dark" id="kpi-interes">-</strong>
+                </div>
+            </div>
+
+            <div class="kpi-chip">
+                <div class="kpi-icon kpi-icon-azul">
+                    <i class="bi bi-funnel"></i>
+                </div>
+                <div>
+                    <small class="text-muted d-block">Etapa del embudo</small>
+                    <strong class="fs-6 text-dark" id="kpi-etapa">-</strong>
+                </div>
+            </div>
+
+            <div class="kpi-chip">
+                <div class="kpi-icon kpi-icon-verde">
+                    <i class="bi bi-bullseye"></i>
+                </div>
+                <div>
+                    <small class="text-muted d-block">Probabilidad de cierre</small>
+                    <strong class="fs-6 text-dark" id="kpi-probabilidad">-</strong>
+                </div>
+            </div>
+
+            <div class="kpi-chip">
+                <div class="kpi-icon kpi-icon-ambar">
+                    <i class="bi bi-clock-history"></i>
+                </div>
+                <div>
+                    <small class="text-muted d-block">Próximo seguimiento</small>
+                    <strong class="fs-6 text-dark" id="kpi-proximo">-</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ficha de Información y Columna de Interacciones -->
+    <div class="row g-3">
+        <!-- Columna Izquierda: Datos CCIE + Bitácora -->
+        <div class="col-lg-7 d-flex flex-column gap-3">
+            <div class="crm-card p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+                        <i class="bi bi-info-circle text-success"></i> Información del prospecto
+                    </h6>
+                    <button type="button" class="btn btn-sm btn-link text-decoration-none text-muted p-0" id="btnInfoEditar">
+                        <i class="bi bi-pencil me-1"></i> Editar
+                    </button>
+                </div>
+
+                <div class="row g-3">
+                    <div class="col-sm-6">
+                        <small class="text-muted d-block">Nombre completo</small>
+                        <span class="fw-semibold text-dark" id="info-nombre">-</span>
+                    </div>
+                    <div class="col-sm-6">
+                        <small class="text-muted d-block">Tipo / Sección AMPI</small>
+                        <span class="fw-semibold text-dark" id="info-tipo-seccion">-</span>
+                    </div>
+
+                    <div class="col-sm-6">
+                        <small class="text-muted d-block">Teléfono directo</small>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="fw-semibold text-dark" id="info-telefono">-</span>
+                            <button type="button" class="btn btn-sm btn-link p-0 text-muted" id="btnCopiarTelDetalle" title="Copiar teléfono">
+                                <i class="bi bi-clipboard"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <small class="text-muted d-block">Correo electrónico</small>
+                        <span class="fw-semibold text-dark text-break" id="info-correo">-</span>
+                    </div>
+
+                    <div class="col-sm-6">
+                        <small class="text-muted d-block">Dirección / Ciudad</small>
+                        <span class="fw-semibold text-dark" id="info-direccion">-</span>
+                    </div>
+                    <div class="col-sm-6">
+                        <small class="text-muted d-block">Experiencia inmobiliaria</small>
+                        <span class="fw-semibold text-dark" id="info-experiencia">-</span>
+                    </div>
+
+                    <div class="col-sm-6">
+                        <small class="text-muted d-block">Fecha de nacimiento / Edad</small>
+                        <span class="fw-semibold text-dark" id="info-nacimiento">-</span>
+                    </div>
+                    <div class="col-sm-6">
+                        <small class="text-muted d-block">RFC</small>
+                        <span class="fw-semibold text-dark" id="info-rfc">-</span>
+                    </div>
+
+                    <div class="col-sm-6">
+                        <small class="text-muted d-block">Asesor responsable</small>
+                        <span class="fw-semibold text-dark" id="info-asesor">-</span>
+                    </div>
+                    <div class="col-sm-6">
+                        <small class="text-muted d-block">Fecha de registro</small>
+                        <span class="fw-semibold text-dark" id="info-fecha-registro">-</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="crm-card p-4">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+                        <i class="bi bi-file-earmark-text text-success"></i> Bitácora y notas comerciales
+                    </h6>
+                    <button type="button" class="btn btn-sm btn-link text-decoration-none text-muted p-0" id="btnAnadirNota">
+                        <i class="bi bi-plus-circle me-1"></i> Añadir nota
+                    </button>
+                </div>
+                <div class="caja-bitacora" id="detalle-notas">Sin seguimientos registrados aún.</div>
+            </div>
+        </div>
+
+        <!-- Columna Derecha: Contacto Rápido + Historial -->
+        <div class="col-lg-5 d-flex flex-column gap-3">
+            <div class="crm-card p-4">
+                <h6 class="fw-bold mb-3 text-dark d-flex align-items-center gap-2">
+                    <i class="bi bi-lightning-charge text-warning"></i> Acciones de contacto rápido
+                </h6>
+
+                <div class="mb-3">
+                    <button type="button" class="btn btn-crm-primary w-100 py-2 justify-content-center" id="btnRapidoBitacora">
+                        <i class="bi bi-journal-check fs-6"></i> Registrar bitácora / Seguimiento
+                    </button>
+                </div>
+
+                <div class="row g-2">
+                    <div class="col-6">
+                        <a href="#" class="quick-action-btn" id="btnAccionLlamar">
+                            <i class="bi bi-telephone"></i>
+                            <span class="small fw-semibold">Llamar</span>
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <a href="#" target="_blank" rel="noopener" class="quick-action-btn whatsapp" id="btnAccionWhatsApp">
+                            <i class="bi bi-whatsapp"></i>
+                            <span class="small fw-semibold">Enviar WhatsApp</span>
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <a href="#" class="quick-action-btn" id="btnAccionCorreo">
+                            <i class="bi bi-envelope"></i>
+                            <span class="small fw-semibold">Enviar correo</span>
+                        </a>
+                    </div>
+                    <div class="col-6">
+                        <button type="button" class="quick-action-btn" id="btnAccionAgendar">
+                            <i class="bi bi-calendar2-plus"></i>
+                            <span class="small fw-semibold">Agendar acción</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="crm-card p-4 flex-grow-1">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+                        <i class="bi bi-clock-history text-success"></i> Historial de interacciones
+                    </h6>
+                    <span class="badge bg-light text-muted border" id="total-historial-badge">0 eventos</span>
+                </div>
+
+                <div class="timeline-container" id="timeline-lista">
+                    <!-- Generado dinámicamente desde la bitácora real -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Formulario oculto para convertir prospecto a cliente -->
+<form method="POST" id="formConvertirCliente" class="d-none"></form>
+
+<!-- Datos JSON seguros para JavaScript -->
+<script type="application/json" id="datosProspectosJson">{{ prospectos | tojson }}</script>
+<script type="application/json" id="datosSeccionesAmpiJson">{{ secciones_ampi | tojson }}</script>
+{% endblock %}
+
+{% block modals %}
+<!-- ==================== 1. MODAL NUEVO PROSPECTO ==================== -->
+<div class="modal fade" id="modalNuevoProspecto" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light">
+                <h5 class="modal-title fw-bold">
+                    <i class="bi bi-person-plus-fill text-success me-2"></i>Registrar Nuevo Prospecto
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form method="POST" action="/prospectos/crear" id="form-nuevo-prospecto">
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Nombre(s):*</label>
+                            <input type="text" class="form-control" name="nombre" required placeholder="Ej. María">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Apellido Paterno:*</label>
+                            <input type="text" class="form-control" name="apellido_paterno" required placeholder="Ej. González">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Apellido Materno:</label>
+                            <input type="text" class="form-control" name="apellido_materno" placeholder="Ej. López">
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Teléfono:</label>
+                            <input type="text" class="form-control" name="telefono" placeholder="55 1234 5678">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Correo electrónico:</label>
+                            <input type="email" class="form-control" name="correo" placeholder="correo@ejemplo.com">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">RFC:</label>
+                            <input type="text" class="form-control text-uppercase" name="rfc" placeholder="Opcional">
+                        </div>
+
+                        <div class="col-md-8">
+                            <label class="form-label small fw-semibold">Dirección / Ciudad:</label>
+                            <input type="text" class="form-control" name="direccion" placeholder="Calle, colonia o ciudad">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Experiencia:</label>
+                            <select class="form-select" name="grado_estudios">
+                                {% for exp in opciones_experiencia %}
+                                <option value="{{ exp }}">{{ exp }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Fecha de nacimiento:</label>
+                            <input type="date" class="form-control" name="fecha_nacimiento" id="nuevo-fecha-nac">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-semibold">Edad:</label>
+                            <input type="number" class="form-control" name="edad" id="nuevo-edad" min="15" max="100" placeholder="--">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Estado inicial:</label>
+                            <select class="form-select" name="estado">
+                                {% for est in estados_prospecto %}
+                                <option value="{{ est }}">{{ est }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Tipo de prospecto:*</label>
+                            <select class="form-select" name="tipo_prospecto" id="nuevo-tipo-prospecto">
+                                {% for t in tipos_prospecto %}
+                                <option value="{{ t }}" {% if t == 'No Asociado' %}selected{% endif %}>{{ t }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <!-- Bloque dinámico AMPI (solo para Afiliado / Asociado) -->
+                        <div class="col-12 d-none" id="bloque-ampi-nuevo">
+                            <div class="p-3 bg-light border rounded-3">
+                                <div class="small fw-bold text-success mb-2">
+                                    <i class="bi bi-building me-1"></i>Datos de Sección AMPI (obligatorio para Afiliado / Asociado)
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-semibold">Región AMPI:*</label>
+                                        <select class="form-select form-select-sm" name="numero_seccion" id="nuevo-region-ampi">
+                                            <option value="">Selecciona región...</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-semibold">Entidad / Sección:*</label>
+                                        <select class="form-select form-select-sm" name="nombre_seccion" id="nuevo-entidad-ampi">
+                                            <option value="">Selecciona entidad...</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {% if user.perfil != 'asesor' %}
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Asesor responsable:</label>
+                            <select class="form-select" name="vendedor_id">
+                                <option value="">Sin asignar</option>
+                                {% for v in vendedores %}
+                                <option value="{{ v.id }}">{{ v.nombre }} ({{ v.perfil }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-crm-primary">
+                        <i class="bi bi-check-lg"></i> Guardar Prospecto
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== 2. MODAL EDITAR PROSPECTO ==================== -->
+<div class="modal fade" id="modalEditarProspecto" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light">
+                <h5 class="modal-title fw-bold">
+                    <i class="bi bi-pencil-square text-primary me-2"></i>Editar Prospecto
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form method="POST" action="" id="form-editar-prospecto">
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Nombre(s):*</label>
+                            <input type="text" class="form-control" name="nombre" id="edit-nombre" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Apellido Paterno:*</label>
+                            <input type="text" class="form-control" name="apellido_paterno" id="edit-ap-paterno" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Apellido Materno:</label>
+                            <input type="text" class="form-control" name="apellido_materno" id="edit-ap-materno">
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Teléfono:</label>
+                            <input type="text" class="form-control" name="telefono" id="edit-telefono">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Correo electrónico:</label>
+                            <input type="email" class="form-control" name="correo" id="edit-correo">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">RFC:</label>
+                            <input type="text" class="form-control text-uppercase" name="rfc" id="edit-rfc">
+                        </div>
+
+                        <div class="col-md-8">
+                            <label class="form-label small fw-semibold">Dirección / Ciudad:</label>
+                            <input type="text" class="form-control" name="direccion" id="edit-direccion">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Experiencia:</label>
+                            <select class="form-select" name="grado_estudios" id="edit-experiencia">
+                                {% for exp in opciones_experiencia %}
+                                <option value="{{ exp }}">{{ exp }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Fecha de nacimiento:</label>
+                            <input type="date" class="form-control" name="fecha_nacimiento" id="edit-fecha-nac">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-semibold">Edad:</label>
+                            <input type="number" class="form-control" name="edad" id="edit-edad" min="15" max="100">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Estado:</label>
+                            <select class="form-select" name="estado" id="edit-estado">
+                                {% for est in estados_prospecto %}
+                                <option value="{{ est }}">{{ est }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Tipo de prospecto:*</label>
+                            <select class="form-select" name="tipo_prospecto" id="edit-tipo-prospecto">
+                                {% for t in tipos_prospecto %}
+                                <option value="{{ t }}">{{ t }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-12 d-none" id="bloque-ampi-edit">
+                            <div class="p-3 bg-light border rounded-3">
+                                <div class="small fw-bold text-success mb-2">
+                                    <i class="bi bi-building me-1"></i>Datos de Sección AMPI
+                                </div>
+                                <div class="row g-2">
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-semibold">Región AMPI:*</label>
+                                        <select class="form-select form-select-sm" name="numero_seccion" id="edit-region-ampi">
+                                            <option value="">Selecciona región...</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label small fw-semibold">Entidad / Sección:*</label>
+                                        <select class="form-select form-select-sm" name="nombre_seccion" id="edit-entidad-ampi">
+                                            <option value="">Selecciona entidad...</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {% if user.perfil != 'asesor' %}
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Asesor responsable:</label>
+                            <select class="form-select" name="vendedor_id" id="edit-vendedor">
+                                <option value="">Sin asignar</option>
+                                {% for v in vendedores %}
+                                <option value="{{ v.id }}">{{ v.nombre }} ({{ v.perfil }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-crm-primary">
+                        <i class="bi bi-save"></i> Guardar Cambios
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== 3. MODAL ACTUALIZAR SEGUIMIENTO ==================== -->
+<div class="modal fade" id="modalActualizarSeguimiento" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="rounded-3 p-2 bg-success-subtle text-success">
+                        <i class="bi bi-journal-text fs-5"></i>
+                    </div>
+                    <div>
+                        <h5 class="modal-title fw-bold mb-0">Actualizar Seguimiento</h5>
+                        <small class="text-muted" id="seg-prospecto-nombre">-</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form method="POST" action="" id="form-actualizar-seguimiento">
+                <div class="modal-body p-4">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small text-dark">
+                                <i class="bi bi-flag text-success me-1"></i>Estado del Prospecto:
+                            </label>
+                            <select class="form-select" name="estado" id="seg-estado-select" required>
+                                {% for est in estados_prospecto %}
+                                <option value="{{ est }}">{{ est }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold small text-dark">
+                                <i class="bi bi-check2-circle text-success me-1"></i>Acción Realizada:
+                            </label>
+                            <select class="form-select" name="accion_realizada" id="seg-accion-realizada">
+                                <option value="Llamada telefónica">Llamada telefónica</option>
+                                <option value="Mensaje de WhatsApp">Mensaje de WhatsApp</option>
+                                <option value="Correo electrónico">Correo electrónico</option>
+                                <option value="Reunión / Cita">Reunión / Cita</option>
+                                <option value="Envío de información">Envío de información</option>
+                                <option value="Envío de cotización">Envío de cotización</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label fw-semibold small text-dark">
+                            <i class="bi bi-chat-left-text text-success me-1"></i>Comentarios / Bitácora:*
+                        </label>
+                        <textarea class="form-control"
+                                  name="comentarios"
+                                  id="seg-comentarios"
+                                  rows="3"
+                                  placeholder="Escribe los acuerdos, curso de interés o detalles del contacto..."
+                                  required></textarea>
+                    </div>
+
+                    <div class="p-3 bg-light rounded-3 border">
+                        <h6 class="fw-bold mb-3 text-dark small d-flex align-items-center gap-2">
+                            <i class="bi bi-calendar-plus text-success"></i>Programar Próximo Seguimiento
+                        </h6>
+                        <div class="row g-3">
+                            <div class="col-md-5">
+                                <label class="form-label small text-muted">Próxima acción:</label>
+                                <select class="form-select form-select-sm" name="proxima_accion" id="seg-proxima-accion">
+                                    {% for acc in acciones_seguimiento %}
+                                    <option value="{{ acc }}">{{ acc }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small text-muted">Fecha:</label>
+                                <input type="date" class="form-control form-control-sm" name="fecha_proxima" id="seg-fecha">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small text-muted">Hora:</label>
+                                <input type="time" class="form-control form-control-sm" name="hora_proxima" id="seg-hora" value="11:00">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-crm-primary">
+                        <i class="bi bi-check-lg"></i> Guardar Seguimiento
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== 4. MODAL LEAD SCORING ==================== -->
+<div class="modal fade" id="modalLeadScoring" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-star-fill text-warning fs-5"></i>
+                    <div>
+                        <h5 class="modal-title fw-bold mb-0">Calificación de Lead (Scoring)</h5>
+                        <small class="text-muted" id="scoring-prospecto-nombre">-</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form method="POST" action="" id="form-lead-scoring">
+                <div class="modal-body p-4">
+                    <p class="text-muted small mb-3">
+                        Marca los criterios que cumple el prospecto para actualizar su puntuación en el CRM:
+                    </p>
+
+                    <div class="list-group list-group-flush border rounded-3 p-2 mb-3">
+                        {% for etiqueta, puntos in opciones_scoring %}
+                        <label class="list-group-item d-flex justify-content-between align-items-center border-0">
+                            <span>
+                                <input class="form-check-input me-2 scoring-check" type="checkbox" name="criterios" value="{{ puntos }}">
+                                {{ etiqueta.split(':')[0] }}
+                            </span>
+                            <span class="badge bg-success-subtle text-success">+{{ puntos }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+
+                    <div class="p-3 bg-light rounded-3 d-flex justify-content-between align-items-center">
+                        <div>
+                            <span class="fw-semibold d-block">Puntuación Calculada</span>
+                            <small class="text-muted" id="score-termometro-display">Nivel: Frío</small>
+                        </div>
+                        <span class="fs-4 fw-bold text-success" id="score-total-display">0 pts</span>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-crm-primary">
+                        <i class="bi bi-check2"></i> Guardar Puntuación
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== 5. MODAL ENVIAR A PAPELERA ==================== -->
+<div class="modal fade" id="modalPapelera" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-danger-subtle text-danger">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-trash3-fill fs-5"></i>
+                    <h5 class="modal-title fw-bold">Enviar Prospecto a Papelera</h5>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form method="POST" action="" id="form-enviar-papelera">
+                <div class="modal-body p-4">
+                    <div class="alert alert-warning small mb-3">
+                        <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                        <strong>Aviso:</strong> El prospecto no se borrará definitivamente; se moverá a la papelera del Administrador para auditoría.
+                    </div>
+                    <p class="small text-muted mb-2">
+                        Prospecto: <strong id="papelera-nombre" class="text-dark">-</strong>
+                    </p>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold text-dark">Motivo de descarte:*</label>
+                        <textarea class="form-control"
+                                  name="motivo"
+                                  id="papelera-motivo"
+                                  rows="3"
+                                  placeholder="Ejemplo: Sin presupuesto, número equivocado, duplicado, ya cursó con otra institución..."
+                                  required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-danger">
+                        <i class="bi bi-trash3 me-1"></i> Confirmar envío a papelera
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    (function () {
+        const prospectos = JSON.parse(document.getElementById('datosProspectosJson').textContent || '[]');
+        const seccionesAmpi = JSON.parse(document.getElementById('datosSeccionesAmpiJson').textContent || '{}');
+
+        let listaFiltrada = prospectos.slice();
+        let prospectoActualId = null;
+
+        const vistaLista = document.getElementById('vista-lista-prospectos');
+        const vistaDetalle = document.getElementById('vista-detalle-prospecto');
+        const tbody = document.getElementById('tbody-prospectos');
+        const inputBuscar = document.getElementById('buscador-prospectos');
+        const selectFiltroEstado = document.getElementById('filtro-estado');
+        const badgeTotal = document.getElementById('total-prospectos-badge');
+
+        const modalNuevo = new bootstrap.Modal(document.getElementById('modalNuevoProspecto'));
+        const modalEditar = new bootstrap.Modal(document.getElementById('modalEditarProspecto'));
+        const modalSeguimiento = new bootstrap.Modal(document.getElementById('modalActualizarSeguimiento'));
+        const modalScoring = new bootstrap.Modal(document.getElementById('modalLeadScoring'));
+        const modalPapelera = new bootstrap.Modal(document.getElementById('modalPapelera'));
+
+        function escapeHtml(txt) {
+            return String(txt || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function claseEstado(estado) {
+            const e = (estado || '').toLowerCase();
+            if (e.includes('negociac')) return 'badge-negociacion';
+            if (e.includes('seguimiento')) return 'badge-seguimiento';
+            if (e.includes('contactado')) return 'badge-contactado';
+            if (e.includes('cerrado')) return 'badge-cerrado';
+            return 'badge-nuevo';
+        }
+
+        function claseScore(score) {
+            if (score >= 60) return 'score-caliente';
+            if (score >= 30) return 'score-tibio';
+            return 'score-frio';
+        }
+
+        function obtenerPorId(id) {
+            return prospectos.find(function (p) { return p.id === id; });
+        }
+
+        function fechaAInputIso(fechaRaw) {
+            if (!fechaRaw) return '';
+            const str = String(fechaRaw).trim();
+            if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
+            const m = str.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+            if (m) return m[3] + '-' + m[2] + '-' + m[1];
+            return '';
+        }
+
+        function calcularEdadDesdeIso(isoStr) {
+            if (!isoStr) return '';
+            const partes = isoStr.split('-');
+            if (partes.length !== 3) return '';
+            const nac = new Date(Number(partes[0]), Number(partes[1]) - 1, Number(partes[2]));
+            if (isNaN(nac.getTime())) return '';
+            const hoy = new Date();
+            let edad = hoy.getFullYear() - nac.getFullYear();
+            const m = hoy.getMonth() - nac.getMonth();
+            if (m < 0 || (m === 0 && hoy.getDate() < nac.getDate())) edad--;
+            return edad >= 0 ? String(edad) : '';
+        }
+
+        // ==================== CASCADA DE SECCIONES AMPI ====================
+        function configurarBloqueAmpi(selectTipoId, bloqueId, selectRegionId, selectEntidadId) {
+            const selTipo = document.getElementById(selectTipoId);
+            const bloque = document.getElementById(bloqueId);
+            const selRegion = document.getElementById(selectRegionId);
+            const selEntidad = document.getElementById(selectEntidadId);
+
+            Object.keys(seccionesAmpi).forEach(function (reg) {
+                const opt = document.createElement('option');
+                opt.value = reg;
+                opt.textContent = reg;
+                selRegion.appendChild(opt);
+            });
+
+            function poblarEntidades(region, entidadSeleccionada) {
+                selEntidad.innerHTML = '<option value="">Selecciona entidad...</option>';
+                const lista = seccionesAmpi[region] || [];
+                lista.forEach(function (ent) {
+                    const opt = document.createElement('option');
+                    opt.value = ent;
+                    opt.textContent = ent;
+                    if (entidadSeleccionada && ent === entidadSeleccionada) opt.selected = true;
+                    selEntidad.appendChild(opt);
+                });
+            }
+
+            function actualizarVisibilidad() {
+                const requiere = selTipo.value === 'Afiliado' || selTipo.value === 'Asociado';
+                bloque.classList.toggle('d-none', !requiere);
+                selRegion.required = requiere;
+                selEntidad.required = requiere;
+                if (!requiere) {
+                    selRegion.value = '';
+                    selEntidad.innerHTML = '<option value="">Selecciona entidad...</option>';
+                }
+            }
+
+            selTipo.addEventListener('change', actualizarVisibilidad);
+            selRegion.addEventListener('change', function () {
+                poblarEntidades(selRegion.value, '');
+            });
+
+            return { actualizarVisibilidad: actualizarVisibilidad, poblarEntidades: poblarEntidades };
+        }
+
+        const ampiNuevo = configurarBloqueAmpi('nuevo-tipo-prospecto', 'bloque-ampi-nuevo', 'nuevo-region-ampi', 'nuevo-entidad-ampi');
+        const ampiEdit = configurarBloqueAmpi('edit-tipo-prospecto', 'bloque-ampi-edit', 'edit-region-ampi', 'edit-entidad-ampi');
+
+        // Auto-cálculo de edad
+        document.getElementById('nuevo-fecha-nac').addEventListener('change', function () {
+            document.getElementById('nuevo-edad').value = calcularEdadDesdeIso(this.value);
+        });
+        document.getElementById('edit-fecha-nac').addEventListener('change', function () {
+            document.getElementById('edit-edad').value = calcularEdadDesdeIso(this.value);
+        });
+
+        // ==================== RENDERIZADO DE LA TABLA ====================
+        function renderTabla() {
+            badgeTotal.textContent = listaFiltrada.length;
+
+            if (!listaFiltrada.length) {
+                tbody.innerHTML =
+                    '<tr><td colspan="7" class="text-center py-5 text-muted">' +
+                    '<i class="bi bi-people fs-2 d-block mb-2 text-success opacity-50"></i>' +
+                    '<div class="fw-semibold text-dark">No se encontraron prospectos</div>' +
+                    '<div class="small">Ajusta los filtros o registra un nuevo prospecto.</div>' +
+                    '</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = listaFiltrada.map(function (p) {
+                const clsEst = claseEstado(p.estado);
+                const clsSc = claseScore(p.puntuacion);
+                return (
+                    '<tr data-id="' + p.id + '">' +
+                        '<td>' +
+                            '<div class="d-flex align-items-center gap-2">' +
+                                '<div class="avatar-mini">' + escapeHtml(p.iniciales) + '</div>' +
+                                '<div>' +
+                                    '<div class="fw-bold text-dark">' + escapeHtml(p.nombre_completo) + '</div>' +
+                                    '<span class="badge-score ' + clsSc + '">' +
+                                        '<i class="bi bi-star-fill"></i> ' + p.puntuacion + ' pts · ' + escapeHtml(p.termometro) +
+                                    '</span>' +
+                                '</div>' +
+                            '</div>' +
+                        '</td>' +
+                        '<td>' +
+                            '<div class="fw-semibold text-dark">' + escapeHtml(p.telefono || 'Sin teléfono') + '</div>' +
+                            '<div class="small text-muted">' + escapeHtml(p.correo || 'Sin correo') + '</div>' +
+                        '</td>' +
+                        '<td>' +
+                            '<div class="fw-semibold text-dark">' + escapeHtml(p.tipo_mostrar) + '</div>' +
+                            '<div class="small text-muted">' + escapeHtml(p.grado_estudios) + '</div>' +
+                        '</td>' +
+                        '<td><span class="badge-estado ' + clsEst + '">' + escapeHtml(p.estado) + '</span></td>' +
+                        '<td class="small fw-medium text-dark">' + escapeHtml(p.vendedor) + '</td>' +
+                        '<td class="small text-muted">' + escapeHtml(p.proximo_seguimiento) + '</td>' +
+                        '<td class="text-end" data-no-row-click="1">' +
+                            '<div class="d-inline-flex align-items-center gap-1">' +
+                                '<button type="button" class="btn btn-sm btn-outline-success rounded-3" data-accion="seguimiento" data-id="' + p.id + '" title="Actualizar seguimiento">' +
+                                    '<i class="bi bi-journal-plus"></i>' +
+                                '</button>' +
+                                '<button type="button" class="btn btn-sm btn-light border rounded-3" data-accion="ver" data-id="' + p.id + '">Ver ficha</button>' +
+                                '<div class="dropdown">' +
+                                    '<button class="btn-dots-menu" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Más opciones">' +
+                                        '<i class="bi bi-three-dots-vertical"></i>' +
+                                    '</button>' +
+                                    '<ul class="dropdown-menu dropdown-menu-end dropdown-menu-custom">' +
+                                        '<li><a class="dropdown-item dropdown-item-custom" href="#" data-accion="editar" data-id="' + p.id + '"><i class="bi bi-pencil text-primary"></i> Editar datos</a></li>' +
+                                        '<li><a class="dropdown-item dropdown-item-custom" href="#" data-accion="scoring" data-id="' + p.id + '"><i class="bi bi-star text-warning"></i> Lead Scoring</a></li>' +
+                                        '<li><a class="dropdown-item dropdown-item-custom" href="#" data-accion="convertir" data-id="' + p.id + '"><i class="bi bi-person-check text-success"></i> Convertir a cliente</a></li>' +
+                                        '<li><hr class="dropdown-divider my-1"></li>' +
+                                        '<li><a class="dropdown-item dropdown-item-custom dropdown-item-danger" href="#" data-accion="papelera" data-id="' + p.id + '"><i class="bi bi-trash3 text-danger"></i> Enviar a papelera</a></li>' +
+                                    '</ul>' +
+                                '</div>' +
+                            '</div>' +
+                        '</td>' +
+                    '</tr>'
+                );
+            }).join('');
+        }
+
+        function filtrarTabla() {
+            const q = (inputBuscar.value || '').trim().toLowerCase();
+            const est = selectFiltroEstado.value;
+
+            listaFiltrada = prospectos.filter(function (p) {
+                const coincideEstado = !est || p.estado === est;
+                if (!coincideEstado) return false;
+                if (!q) return true;
+                const texto = [
+                    p.nombre_completo,
+                    p.telefono,
+                    p.correo,
+                    p.tipo_mostrar,
+                    p.vendedor,
+                    p.grado_estudios,
+                    p.estado
+                ].join(' ').toLowerCase();
+                return texto.includes(q);
+            });
+
+            renderTabla();
+        }
+
+        // ==================== VISTA DETALLE DEL PROSPECTO ====================
+        function mostrarVista(modo) {
+            if (modo === 'detalle') {
+                vistaLista.classList.add('d-none');
+                vistaDetalle.classList.remove('d-none');
+            } else {
+                vistaDetalle.classList.add('d-none');
+                vistaLista.classList.remove('d-none');
+            }
+        }
+
+        function verDetalleProspecto(id) {
+            const p = obtenerPorId(id);
+            if (!p) return;
+            prospectoActualId = p.id;
+
+            const idxEnLista = listaFiltrada.findIndex(function (x) { return x.id === p.id; });
+            const totalPag = listaFiltrada.length || prospectos.length;
+            const posActual = idxEnLista >= 0 ? idxEnLista + 1 : 1;
+            document.getElementById('detalle-paginador').textContent = posActual + ' de ' + totalPag;
+
+            document.getElementById('detalle-breadcrumb-nombre').textContent = p.nombre_completo;
+            document.getElementById('detalle-avatar').textContent = p.iniciales;
+            document.getElementById('detalle-nombre').textContent = p.nombre_completo;
+
+            const badgeEst = document.getElementById('detalle-badge-estado');
+            badgeEst.textContent = p.estado;
+            badgeEst.className = 'badge-estado ' + claseEstado(p.estado);
+
+            document.getElementById('detalle-tipo').textContent = p.tipo_mostrar;
+            document.getElementById('detalle-score-badge').textContent = p.puntuacion + ' pts (' + p.termometro + ')';
+
+            // KPIs
+            document.getElementById('kpi-interes').textContent = p.nivel_interes + ' (' + p.termometro + ')';
+            document.getElementById('kpi-etapa').textContent = p.estado;
+            document.getElementById('kpi-probabilidad').textContent = p.probabilidad;
+            document.getElementById('kpi-proximo').textContent = p.proximo_seguimiento;
+
+            // Ficha de información CCIE
+            document.getElementById('info-nombre').textContent = p.nombre_completo;
+            document.getElementById('info-tipo-seccion').textContent = p.tipo_mostrar;
+            document.getElementById('info-telefono').textContent = p.telefono || 'Sin teléfono';
+            document.getElementById('info-correo').textContent = p.correo || 'Sin correo';
+            document.getElementById('info-direccion').textContent = p.direccion || 'No especificada';
+            document.getElementById('info-experiencia').textContent = p.grado_estudios || 'Sin experiencia';
+            const nacTxt = p.fecha_nacimiento
+                ? p.fecha_nacimiento + (p.edad ? ' (' + p.edad + ' años)' : '')
+                : (p.edad ? p.edad + ' años' : 'No especificada');
+            document.getElementById('info-nacimiento').textContent = nacTxt;
+            document.getElementById('info-rfc').textContent = p.rfc || 'No registrado';
+            document.getElementById('info-asesor').textContent = p.vendedor;
+            document.getElementById('info-fecha-registro').textContent = p.fecha_registro || 'Sin fecha';
+
+            // Bitácora
+            document.getElementById('detalle-notas').textContent =
+                p.bitacora || 'Sin seguimientos ni notas registradas aún. Haz clic en "Añadir nota" para iniciar la bitácora.';
+
+            // Acciones rápidas reales (tel:, wa.me, mailto:)
+            const telLimpio = (p.telefono || '').replace(/[^\d+]/g, '');
+            const btnLlamar = document.getElementById('btnAccionLlamar');
+            const btnWa = document.getElementById('btnAccionWhatsApp');
+            const btnMail = document.getElementById('btnAccionCorreo');
+
+            btnLlamar.href = telLimpio ? ('tel:' + telLimpio) : '#';
+            btnLlamar.dataset.disponible = telLimpio ? '1' : '0';
+
+            const waDigits = telLimpio.replace(/\+/g, '');
+            const waNum = waDigits.length === 10 ? ('52' + waDigits) : waDigits;
+            btnWa.href = waNum ? ('https://wa.me/' + waNum) : '#';
+            btnWa.dataset.disponible = waNum ? '1' : '0';
+
+            btnMail.href = p.correo ? ('mailto:' + p.correo) : '#';
+            btnMail.dataset.disponible = p.correo ? '1' : '0';
+
+            // Línea de tiempo
+            const hist = p.historial || [];
+            document.getElementById('total-historial-badge').textContent = hist.length + ' evento(s)';
+            document.getElementById('timeline-lista').innerHTML = hist.map(function (ev) {
+                return (
+                    '<div class="timeline-item-p">' +
+                        '<span class="timeline-dot-p"></span>' +
+                        '<div class="timeline-card-p">' +
+                            '<div class="d-flex justify-content-between align-items-center mb-1">' +
+                                '<strong class="small text-dark">' + escapeHtml(ev.titulo) + '</strong>' +
+                                '<span class="badge bg-white text-muted border">' + escapeHtml(ev.fecha) + '</span>' +
+                            '</div>' +
+                            '<div class="small text-muted">' + escapeHtml(ev.detalle) + '</div>' +
+                        '</div>' +
+                    '</div>'
+                );
+            }).join('');
+
+            mostrarVista('detalle');
+        }
+
+        function navegarProspecto(delta) {
+            const base = listaFiltrada.length ? listaFiltrada : prospectos;
+            if (!base.length) return;
+            const idx = base.findIndex(function (p) { return p.id === prospectoActualId; });
+            const nuevoIdx = (idx + delta + base.length) % base.length;
+            verDetalleProspecto(base[nuevoIdx].id);
+        }
+
+        // ==================== APERTURA DE MODALES ====================
+        function abrirModalNuevo() {
+            document.getElementById('form-nuevo-prospecto').reset();
+            ampiNuevo.actualizarVisibilidad();
+            modalNuevo.show();
+        }
+
+        function abrirModalEditar(id) {
+            const p = obtenerPorId(id);
+            if (!p) return;
+            const form = document.getElementById('form-editar-prospecto');
+            form.action = '/prospectos/editar/' + p.id;
+
+            document.getElementById('edit-nombre').value = p.nombre;
+            document.getElementById('edit-ap-paterno').value = p.apellido_paterno;
+            document.getElementById('edit-ap-materno').value = p.apellido_materno;
+            document.getElementById('edit-telefono').value = p.telefono;
+            document.getElementById('edit-correo').value = p.correo;
+            document.getElementById('edit-rfc').value = p.rfc;
+            document.getElementById('edit-direccion').value = p.direccion;
+            document.getElementById('edit-experiencia').value = p.grado_estudios || 'Sin experiencia';
+            document.getElementById('edit-fecha-nac').value = fechaAInputIso(p.fecha_nacimiento);
+            document.getElementById('edit-edad').value = p.edad;
+            document.getElementById('edit-estado').value = p.estado;
+            document.getElementById('edit-tipo-prospecto').value = p.tipo_prospecto;
+
+            const selVend = document.getElementById('edit-vendedor');
+            if (selVend) selVend.value = p.vendedor_id ? String(p.vendedor_id) : '';
+
+            ampiEdit.actualizarVisibilidad();
+            if (p.tipo_prospecto === 'Afiliado' || p.tipo_prospecto === 'Asociado') {
+                document.getElementById('edit-region-ampi').value = p.numero_seccion || '';
+                ampiEdit.poblarEntidades(p.numero_seccion || '', p.nombre_seccion || '');
+            }
+
+            modalEditar.show();
+        }
+
+        function abrirModalSeguimiento(id) {
+            const p = obtenerPorId(id);
+            if (!p) return;
+            const form = document.getElementById('form-actualizar-seguimiento');
+            form.action = '/prospectos/seguimiento/' + p.id;
+
+            document.getElementById('seg-prospecto-nombre').textContent = p.nombre_completo;
+            document.getElementById('seg-estado-select').value = p.estado;
+            document.getElementById('seg-comentarios').value = '';
+
+            const selProx = document.getElementById('seg-proxima-accion');
+            selProx.value = p.proxima_accion || 'Llamar';
+
+            const hoyIso = new Date().toISOString().slice(0, 10);
+            document.getElementById('seg-fecha').value = p.prox_fecha_iso || hoyIso;
+            document.getElementById('seg-hora').value = p.prox_hora_iso || '11:00';
+            toggleFechaProxima();
+
+            modalSeguimiento.show();
+        }
+
+        function toggleFechaProxima() {
+            const esFinalizado = document.getElementById('seg-proxima-accion').value === 'Sin acción pendiente (Finalizado)';
+            document.getElementById('seg-fecha').disabled = esFinalizado;
+            document.getElementById('seg-hora').disabled = esFinalizado;
+        }
+
+        function actualizarDisplayScoring() {
+            let total = 0;
+            document.querySelectorAll('#modalLeadScoring .scoring-check:checked').forEach(function (cb) {
+                total += Number(cb.value || 0);
+            });
+            document.getElementById('score-total-display').textContent = total + ' pts';
+            const nivel = total >= 60 ? 'Caliente (Interés Alto)' : (total >= 30 ? 'Tibio (Interés Medio)' : 'Frío (Interés Bajo)');
+            document.getElementById('score-termometro-display').textContent = 'Nivel: ' + nivel;
+        }
+
+        function abrirModalScoring(id) {
+            const p = obtenerPorId(id);
+            if (!p) return;
+            const form = document.getElementById('form-lead-scoring');
+            form.action = '/prospectos/scoring/' + p.id;
+            document.getElementById('scoring-prospecto-nombre').textContent = p.nombre_completo + ' (Actual: ' + p.puntuacion + ' pts)';
+            document.querySelectorAll('#modalLeadScoring .scoring-check').forEach(function (cb) {
+                cb.checked = false;
+            });
+            actualizarDisplayScoring();
+            modalScoring.show();
+        }
+
+        function abrirModalPapelera(id) {
+            const p = obtenerPorId(id);
+            if (!p) return;
+            const form = document.getElementById('form-enviar-papelera');
+            form.action = '/prospectos/papelera/' + p.id;
+            document.getElementById('papelera-nombre').textContent = p.nombre_completo;
+            document.getElementById('papelera-motivo').value = '';
+            modalPapelera.show();
+        }
+
+        function convertirACliente(id) {
+            const p = obtenerPorId(id);
+            if (!p) return;
+            if (!confirm('¿Deseas convertir a "' + p.nombre_completo + '" en Cliente oficial y generar su N° de Alumno?')) {
+                return;
+            }
+            const form = document.getElementById('formConvertirCliente');
+            form.action = '/prospectos/convertir/' + p.id;
+            form.submit();
+        }
+
+        // ==================== EVENT LISTENERS ====================
+        inputBuscar.addEventListener('input', filtrarTabla);
+        selectFiltroEstado.addEventListener('change', filtrarTabla);
+        document.getElementById('btnAbrirNuevoProspecto').addEventListener('click', abrirModalNuevo);
+        document.getElementById('btnVolverLista').addEventListener('click', function () { mostrarVista('lista'); });
+        document.getElementById('linkBreadcrumbLista').addEventListener('click', function (e) {
+            e.preventDefault();
+            mostrarVista('lista');
+        });
+        document.getElementById('btnPrevProspecto').addEventListener('click', function () { navegarProspecto(-1); });
+        document.getElementById('btnNextProspecto').addEventListener('click', function () { navegarProspecto(1); });
+
+        // Botones de la vista detalle
+        document.getElementById('btnDetalleSeguimiento').addEventListener('click', function () { abrirModalSeguimiento(prospectoActualId); });
+        document.getElementById('btnRapidoBitacora').addEventListener('click', function () { abrirModalSeguimiento(prospectoActualId); });
+        document.getElementById('btnAnadirNota').addEventListener('click', function () { abrirModalSeguimiento(prospectoActualId); });
+        document.getElementById('btnAccionAgendar').addEventListener('click', function () { abrirModalSeguimiento(prospectoActualId); });
+        document.getElementById('btnDetalleConvertir').addEventListener('click', function () { convertirACliente(prospectoActualId); });
+        document.getElementById('btnInfoEditar').addEventListener('click', function () { abrirModalEditar(prospectoActualId); });
+
+        document.getElementById('menuDetalleEditar').addEventListener('click', function (e) { e.preventDefault(); abrirModalEditar(prospectoActualId); });
+        document.getElementById('menuDetalleScoring').addEventListener('click', function (e) { e.preventDefault(); abrirModalScoring(prospectoActualId); });
+        document.getElementById('menuDetallePapelera').addEventListener('click', function (e) { e.preventDefault(); abrirModalPapelera(prospectoActualId); });
+
+        // Validación en acciones rápidas cuando no hay teléfono/correo
+        ['btnAccionLlamar', 'btnAccionWhatsApp', 'btnAccionCorreo'].forEach(function (btnId) {
+            document.getElementById(btnId).addEventListener('click', function (e) {
+                if (this.dataset.disponible !== '1') {
+                    e.preventDefault();
+                    alert('Este prospecto no tiene ese dato de contacto registrado. Puedes agregarlo en "Editar datos".');
+                }
+            });
+        });
+
+        // Copiar teléfono en vista detalle
+        document.getElementById('btnCopiarTelDetalle').addEventListener('click', function () {
+            const tel = document.getElementById('info-telefono').textContent.trim();
+            if (!tel || tel === 'Sin teléfono') return;
+            const btn = this;
+            navigator.clipboard.writeText(tel).then(function () {
+                btn.innerHTML = '<i class="bi bi-check2 text-success"></i>';
+                setTimeout(function () { btn.innerHTML = '<i class="bi bi-clipboard"></i>'; }, 1600);
+            });
+        });
+
+        // Delegación de clics en la tabla
+        tbody.addEventListener('click', function (e) {
+            const btnAccion = e.target.closest('[data-accion]');
+            if (btnAccion) {
+                e.preventDefault();
+                const id = Number(btnAccion.dataset.id);
+                const acc = btnAccion.dataset.accion;
+                if (acc === 'ver') verDetalleProspecto(id);
+                else if (acc === 'seguimiento') abrirModalSeguimiento(id);
+                else if (acc === 'editar') abrirModalEditar(id);
+                else if (acc === 'scoring') abrirModalScoring(id);
+                else if (acc === 'convertir') convertirACliente(id);
+                else if (acc === 'papelera') abrirModalPapelera(id);
+                return;
+            }
+
+            if (e.target.closest('[data-no-row-click]')) return;
+            const fila = e.target.closest('tr[data-id]');
+            if (fila) {
+                verDetalleProspecto(Number(fila.dataset.id));
+            }
+        });
+
+        // Listeners de modales
+        document.getElementById('seg-proxima-accion').addEventListener('change', toggleFechaProxima);
+        document.querySelectorAll('#modalLeadScoring .scoring-check').forEach(function (cb) {
+            cb.addEventListener('change', actualizarDisplayScoring);
+        });
+
+        // Render inicial
+        renderTabla();
+
+        // Si viene desde /inicio con ?ver=<id>, abrimos directamente su ficha
+        const paramsUrl = new URLSearchParams(window.location.search);
+        const verId = Number(paramsUrl.get('ver') || 0);
+        if (verId && obtenerPorId(verId)) {
+            verDetalleProspecto(verId);
+        }
+    })();
+</script>
+{% endblock %}
