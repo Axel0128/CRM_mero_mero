@@ -1,206 +1,78 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Panel Principal - CRM CCIE</title>
-    <!-- Bootstrap 5 -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <style>
-        :root {
-            --verde-oscuro: #103B32;
-            --verde-secundario: #20574B;
-            --verde-salvia: #649474;
-            --verde-principal: #086B0C;
-            --verde-claro: #D9F5CE;
-            --verde-pastel: #E7F3E7;
-            --blanco: #FFFFFF;
-            --gris-fondo: #F5F6FA;
-            --gris-bordes: #DFE3E8;
-            --gris-secundario: #62676D;
-            --negro-suave: #11151C;
-            --rojo: #DC2626;
-            --rojo-pastel: #FCE2E2;
-        }
+{% extends "base.html" %}
+{% block title %}Prospectos - CRM CCIE{% endblock %}
 
-        body {
-            background-color: var(--gris-fondo);
-            color: var(--negro-suave);
-            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-        }
+{% block extra_head %}
+<style>
+    .btn-principal {
+        background-color: var(--verde-principal);
+        color: var(--blanco);
+        border: none;
+        font-weight: 600;
+    }
 
-        .sidebar-ccie {
-            width: 240px;
-            background: linear-gradient(180deg, var(--verde-oscuro) 0%, var(--verde-secundario) 100%);
-        }
+    .btn-principal:hover {
+        background-color: var(--verde-oscuro);
+        color: var(--blanco);
+    }
 
-        .sidebar-ccie .nav-link {
-            color: var(--blanco);
-            border-radius: 8px;
-            padding: 10px 14px;
-            font-weight: 500;
-            text-decoration: none;
-        }
+    .btn-secundario {
+        background-color: var(--blanco);
+        color: var(--negro-suave);
+        border: 1px solid var(--gris-bordes);
+    }
 
-        .sidebar-ccie .nav-link:hover {
-            background-color: rgba(100, 148, 116, 0.35);
-            color: var(--blanco);
-        }
+    .btn-secundario:hover {
+        background-color: var(--verde-pastel);
+        border-color: var(--verde-salvia);
+    }
 
-        .sidebar-ccie .nav-link.active {
-            background-color: var(--verde-salvia);
-            color: var(--blanco);
-            font-weight: 600;
-        }
+    .btn-eliminar {
+        background-color: var(--rojo-pastel);
+        color: var(--rojo);
+        border: 1px solid rgba(220, 38, 38, 0.3);
+        font-weight: 500;
+    }
 
-        .btn-principal {
-            background-color: var(--verde-principal);
-            color: var(--blanco);
-            border: none;
-            font-weight: 600;
-        }
+    .btn-eliminar:hover {
+        background-color: var(--rojo);
+        color: var(--blanco);
+    }
 
-        .btn-principal:hover {
-            background-color: var(--verde-oscuro);
-            color: var(--blanco);
-        }
+    .borde-gris {
+        border-color: var(--gris-bordes) !important;
+    }
+</style>
+{% endblock %}
 
-        .btn-secundario {
-            background-color: var(--blanco);
-            color: var(--negro-suave);
-            border: 1px solid var(--gris-bordes);
-        }
-
-        .btn-secundario:hover {
-            background-color: var(--verde-pastel);
-            border-color: var(--verde-salvia);
-        }
-
-        .btn-eliminar {
-            background-color: var(--rojo-pastel);
-            color: var(--rojo);
-            border: 1px solid rgba(220, 38, 38, 0.3);
-            font-weight: 500;
-        }
-
-        .btn-eliminar:hover {
-            background-color: var(--rojo);
-            color: var(--blanco);
-        }
-
-        .badge-rol {
-            background-color: var(--verde-claro);
-            color: var(--verde-oscuro);
-            font-weight: 600;
-        }
-
-        .borde-gris {
-            border-color: var(--gris-bordes) !important;
-        }
-    </style>
-</head>
-<body>
-
-<div class="d-flex vh-100">
-
-    <!-- 1. MENÚ LATERAL IZQUIERDO -->
-    <div class="sidebar-ccie text-white d-flex flex-column p-3">
-        <div class="bg-white rounded-3 p-2 mb-4 text-center">
-            <img src="{{ url_for('static', filename='Logo ccie.jpeg') }}" alt="Logo CCIE"
-                 style="max-width: 140px; height: auto; mix-blend-mode: multiply;">
-        </div>
-
-        <div class="nav flex-column nav-pills gap-2">
-
-            <!-- PROSPECTOS -->
-            <a href="/panel" class="nav-link active text-start">
-                {% if user.perfil == 'asesor' %}Mis Prospectos{% else %}Prospectos{% endif %}
-            </a>
-
-            <!-- CLIENTES -->
-            <a href="#" class="nav-link text-start">
-                {% if user.perfil == 'asesor' %}Mis Clientes{% else %}Clientes{% endif %}
-            </a>
-
-            <!-- VENTAS (Solo Administrador y Directivo) -->
-            {% if user.perfil in ['administrador', 'directivo'] %}
-            <a href="#" class="nav-link text-start">
-                Ventas
-            </a>
-            {% endif %}
-
-            <!-- CURSOS Y USUARIOS (Solo Administrador) -->
-            {% if user.perfil == 'administrador' %}
-            <a href="#" class="nav-link text-start">
-                Cursos
-            </a>
-            <a href="#" class="nav-link text-start">
-                Usuarios
-            </a>
-            {% endif %}
-
-            <!-- DASHBOARD -->
-            <a href="/dashboard" class="nav-link text-start">
-                {% if user.perfil == 'asesor' %}Mi Dashboard{% else %}Dashboard{% endif %}
-            </a>
-
-            <!-- CLASIFICACIONES -->
-            <a href="#" class="nav-link text-start">
-                Clasificaciones
-            </a>
-
-            <!-- PAPELERA (Solo Administrador) -->
-            {% if user.perfil == 'administrador' %}
-            <a href="/papelera" class="nav-link text-start">
-                Papelera
-            </a>
-            {% endif %}
-
-        </div>
-
-        <!-- Botón de cerrar sesión hasta abajo del menú -->
-        <div class="mt-auto pt-3 border-top border-light border-opacity-25">
-            <a href="/logout" class="btn btn-outline-light btn-sm w-100">Cerrar Sesión</a>
-        </div>
-    </div>
-
-    <!-- 2. CONTENIDO DERECHO -->
-    <div class="flex-grow-1 d-flex flex-column">
-
-        <!-- Barra superior blanca -->
-        <div class="bg-white border-bottom borde-gris px-4 py-3 d-flex justify-content-between align-items-center">
-            <h5 class="mb-0 fw-bold">
-                {% if user.perfil == 'asesor' %}Mis Prospectos{% else %}Prospectos{% endif %}
-            </h5>
-
-            <!-- Datos del usuario logueado a la derecha -->
-            <div class="text-end">
-                <div class="fw-semibold">{{ user.nombre }}</div>
-                <span class="badge badge-rol text-uppercase">{{ user.perfil }}</span>
-            </div>
-        </div>
-
-        <!-- Barra de botones de acción -->
-        <div class="px-4 py-3 d-flex gap-2 border-bottom borde-gris bg-white">
-            <button class="btn btn-principal btn-sm">Nuevo Prospecto</button>
-            <button class="btn btn-secundario btn-sm">Editar</button>
-            <button class="btn btn-secundario btn-sm">Actualizar Estado</button>
-            <button class="btn btn-secundario btn-sm">Convertir a Cliente</button>
-            <button class="btn btn-secundario btn-sm">Añadir Seguimiento</button>
-            <button class="btn btn-secundario btn-sm">Puntuar (Scoring)</button>
-            <button class="btn btn-eliminar btn-sm">Enviar a Papelera</button>
-        </div>
-
-        <!-- Área central (placeholder por ahora) -->
-        <div class="p-4 flex-grow-1">
-            <div class="card border borde-gris shadow-sm p-5 text-center" style="color: var(--gris-secundario);">
-                <h5>Vista de {% if user.perfil == 'asesor' %}Mis Prospectos{% else %}Prospectos{% endif %}</h5>
-            </div>
-        </div>
-
-    </div>
-
+{% block content %}
+<div class="small texto-secundario mb-2 d-flex align-items-center gap-2">
+    <i class="bi bi-house-door"></i>
+    <span>&gt;</span>
+    <span>Inicio</span>
+    <span>&gt;</span>
+    <span class="fw-semibold" style="color: var(--negro-suave);">
+        {% if user.perfil == 'asesor' %}Mis Prospectos{% else %}Prospectos{% endif %}
+    </span>
 </div>
 
-</body>
-</html>
+<div class="d-flex align-items-center gap-2 mb-3">
+    <i class="bi bi-people fs-4" style="color: var(--verde-principal);"></i>
+    <h4 class="mb-0 fw-bold">
+        {% if user.perfil == 'asesor' %}Mis Prospectos{% else %}Prospectos{% endif %}
+    </h4>
+</div>
+
+<div class="p-3 mb-3 rounded-3 d-flex flex-wrap gap-2 border borde-gris bg-white shadow-sm">
+    <button class="btn btn-principal btn-sm">Nuevo Prospecto</button>
+    <button class="btn btn-secundario btn-sm">Editar</button>
+    <button class="btn btn-secundario btn-sm">Actualizar Estado</button>
+    <button class="btn btn-secundario btn-sm">Convertir a Cliente</button>
+    <button class="btn btn-secundario btn-sm">Añadir Seguimiento</button>
+    <button class="btn btn-secundario btn-sm">Puntuar (Scoring)</button>
+    <button class="btn btn-eliminar btn-sm">Enviar a Papelera</button>
+</div>
+
+<div class="card border borde-gris shadow-sm p-5 text-center" style="color: var(--gris-secundario); border-radius: 14px;">
+    <h5>Vista de {% if user.perfil == 'asesor' %}Mis Prospectos{% else %}Prospectos{% endif %}</h5>
+</div>
+{% endblock %}

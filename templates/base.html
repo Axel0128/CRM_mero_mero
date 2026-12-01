@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}CRM Inmobiliario CCIE{% endblock %}</title>
+    <!-- Bootstrap 5 y Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <style>
+        /* ==================== PALETA DE COLORES OFICIAL DEL CRM ==================== */
+        :root {
+            --verde-oscuro: #103B32;
+            --verde-secundario: #20574B;
+            --verde-salvia: #649474;
+            --verde-principal: #086B0C;
+            --verde-claro: #D9F5CE;
+            --verde-pastel: #E7F3E7;
+            --blanco: #FFFFFF;
+            --gris-fondo: #F5F6FA;
+            --gris-bordes: #DFE3E8;
+            --gris-secundario: #62676D;
+            --negro-suave: #11151C;
+            --rojo: #DC2626;
+            --rojo-pastel: #FCE2E2;
+        }
+
+        body {
+            background-color: var(--gris-fondo);
+            color: var(--negro-suave);
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            margin: 0;
+        }
+
+        /* ==================== MENÚ LATERAL IZQUIERDO ==================== */
+        .sidebar-ccie {
+            width: 245px;
+            height: 100vh;
+            background: linear-gradient(180deg, #0D332B 0%, var(--verde-oscuro) 60%, #0B2B24 100%);
+            flex-shrink: 0;
+            border-right: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .sidebar-brand {
+            padding: 18px 18px 16px 18px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .sidebar-ccie .nav-link {
+            color: rgba(255, 255, 255, 0.85);
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-weight: 500;
+            font-size: 0.93rem;
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            text-decoration: none;
+            transition: all 0.15s ease;
+        }
+
+        .sidebar-ccie .nav-link i {
+            font-size: 1.08rem;
+            opacity: 0.9;
+        }
+
+        .sidebar-ccie .nav-link:hover {
+            background-color: rgba(100, 148, 116, 0.25);
+            color: var(--blanco);
+        }
+
+        .sidebar-ccie .nav-link.active {
+            background-color: var(--verde-salvia);
+            color: var(--blanco);
+            font-weight: 600;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.15);
+        }
+
+        /* Tarjeta inferior del usuario dentro del menú lateral */
+        .sidebar-user-card {
+            background-color: rgba(0, 0, 0, 0.22);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 12px;
+            padding: 10px 12px;
+        }
+
+        .avatar-iniciales {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background-color: var(--verde-salvia);
+            color: var(--blanco);
+            font-weight: 700;
+            font-size: 0.88rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-cerrar-sesion {
+            background-color: rgba(0, 0, 0, 0.18);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: rgba(255, 255, 255, 0.88);
+            border-radius: 10px;
+            padding: 8px 12px;
+            font-size: 0.88rem;
+            font-weight: 500;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.15s ease;
+        }
+
+        .btn-cerrar-sesion:hover {
+            background-color: rgba(220, 38, 38, 0.85);
+            border-color: rgba(220, 38, 38, 0.9);
+            color: var(--blanco);
+        }
+
+        /* ==================== BARRA DE ESTADO INFERIOR EXPANDIDA ==================== */
+        .status-footer {
+            background-color: var(--blanco);
+            border-top: 1px solid var(--gris-bordes);
+            padding: 10px 28px;
+            flex-shrink: 0;
+        }
+
+        .status-item {
+            flex: 1;
+            padding: 0 18px;
+            border-right: 1px solid var(--gris-bordes);
+        }
+
+        .status-item:first-child {
+            padding-left: 0;
+        }
+
+        .status-item:last-child {
+            border-right: none;
+            padding-right: 0;
+        }
+
+        .status-label {
+            font-size: 0.74rem;
+            color: var(--gris-secundario);
+            margin-bottom: 1px;
+        }
+
+        .status-value {
+            font-size: 0.88rem;
+            font-weight: 700;
+            color: var(--negro-suave);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .punto-en-linea {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #16A34A;
+            display: inline-block;
+            margin-right: 5px;
+            box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
+        }
+
+        .texto-secundario {
+            color: var(--gris-secundario);
+        }
+    </style>
+    {# IMPORTANTE: extra_head va FUERA de <style> para que el auto-formateador del editor nunca rompa las llaves de Jinja #}
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+{% set partes = user.nombre.split() %}
+{% if partes|length > 1 %}
+{% set iniciales = (partes[0][0] ~ partes[1][0])|upper %}
+{% else %}
+{% set iniciales = user.nombre[:2]|upper %}
+{% endif %}
+
+<div class="d-flex vh-100 overflow-hidden">
+
+    <!-- ==================== 1. MENÚ LATERAL IZQUIERDO ==================== -->
+    <aside class="sidebar-ccie text-white d-flex flex-column">
+
+        <!-- Encabezado con el cubo isométrico de CCIE sin fondo + título -->
+        <div class="sidebar-brand d-flex align-items-center gap-3">
+            <svg width="38" height="38" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink: 0;">
+                <polygon points="24,3 44,14.5 24,26 4,14.5" fill="#18A066"/>
+                <polygon points="4,14.5 24,26 24,45 4,33.5" fill="#0B6148"/>
+                <polygon points="24,26 44,37.5 24,45" fill="#23B876"/>
+            </svg>
+            <div class="lh-sm">
+                <div class="fw-bold text-white" style="font-size: 1.05rem; letter-spacing: 0.3px;">CRM</div>
+                <div style="font-size: 0.78rem; color: rgba(255, 255, 255, 0.70);">Inmobiliario CCIE</div>
+            </div>
+        </div>
+
+        <!-- Lista de navegación dinámica según el rol -->
+        <div class="nav flex-column nav-pills gap-1 p-3 overflow-y-auto">
+
+            <a href="/panel" class="nav-link {% if request.path == '/panel' %}active{% endif %}">
+                <i class="bi bi-people"></i>
+                <span>{% if user.perfil == 'asesor' %}Mis Prospectos{% else %}Prospectos{% endif %}</span>
+            </a>
+
+            <a href="#" class="nav-link">
+                <i class="bi bi-person-check"></i>
+                <span>{% if user.perfil == 'asesor' %}Mis Clientes{% else %}Clientes{% endif %}</span>
+            </a>
+
+            {% if user.perfil in ['administrador', 'directivo'] %}
+            <a href="#" class="nav-link">
+                <i class="bi bi-cash-coin"></i>
+                <span>Ventas</span>
+            </a>
+            {% endif %}
+
+            {% if user.perfil == 'administrador' %}
+            <a href="#" class="nav-link">
+                <i class="bi bi-mortarboard"></i>
+                <span>Cursos</span>
+            </a>
+            <a href="#" class="nav-link">
+                <i class="bi bi-person-gear"></i>
+                <span>Usuarios</span>
+            </a>
+            {% endif %}
+
+            <a href="{% if user.perfil == 'administrador' %}/dashboard{% else %}#{% endif %}"
+               class="nav-link {% if request.path.startswith('/dashboard') %}active{% endif %}">
+                <i class="bi bi-bar-chart"></i>
+                <span>{% if user.perfil == 'asesor' %}Mi Dashboard{% else %}Dashboard{% endif %}</span>
+            </a>
+
+            <a href="#" class="nav-link">
+                <i class="bi bi-star"></i>
+                <span>Clasificaciones</span>
+            </a>
+
+            {% if user.perfil == 'administrador' %}
+            <a href="/papelera" class="nav-link {% if request.path.startswith('/papelera') %}active{% endif %}">
+                <i class="bi bi-trash3"></i>
+                <span>Papelera</span>
+            </a>
+            {% endif %}
+
+        </div>
+
+        <!-- Bloque inferior del usuario + botón Cerrar sesión -->
+        <div class="mt-auto p-3 pt-2 border-top border-light border-opacity-10">
+            <div class="sidebar-user-card d-flex align-items-center gap-2 mb-2">
+                <div class="avatar-iniciales">{{ iniciales }}</div>
+                <div class="overflow-hidden">
+                    <div class="fw-bold text-white text-truncate" style="font-size: 0.87rem;">
+                        {{ user.nombre }}
+                    </div>
+                    <div class="text-truncate" style="font-size: 0.74rem; color: rgba(255, 255, 255, 0.68);">
+                        {% if user.perfil == 'asesor' %}
+                            Asesor inmobiliario
+                        {% elif user.perfil == 'directivo' %}
+                            Directivo CCIE
+                        {% else %}
+                            Administrador
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <a href="/logout" class="btn-cerrar-sesion w-100">
+                <i class="bi bi-box-arrow-left"></i>
+                <span>Cerrar sesión</span>
+            </a>
+        </div>
+
+    </aside>
+
+    <!-- ==================== 2. COLUMNA DERECHA (CONTENIDO + BARRA INFERIOR EXPANDIDA) ==================== -->
+    <div class="flex-grow-1 d-flex flex-column h-100 overflow-hidden" style="min-width: 0;">
+
+        <main class="flex-grow-1 overflow-y-auto p-4">
+            {% block content %}{% endblock %}
+        </main>
+
+        <!-- Barra inferior blanca expandida de extremo a extremo hasta el menú lateral -->
+        <footer class="status-footer d-flex flex-wrap align-items-center justify-content-between">
+            <div class="status-item">
+                <div class="status-label">Usuario activo</div>
+                <div class="status-value text-truncate">{{ user.nombre }}</div>
+            </div>
+
+            <div class="status-item">
+                <div class="status-label">Tipo de cuenta</div>
+                <div class="status-value text-capitalize">{{ user.perfil }}</div>
+            </div>
+
+            <div class="status-item">
+                <div class="status-label">Hora actual</div>
+                <div class="status-value" id="barraHora">--:--:--</div>
+            </div>
+
+            <div class="status-item">
+                <div class="status-label">Estado</div>
+                <div class="status-value" style="color: #15803D;">
+                    <span class="punto-en-linea"></span>En línea
+                </div>
+            </div>
+
+            <div class="status-item">
+                <div class="status-label">Fecha</div>
+                <div class="status-value" id="barraFecha">Cargando...</div>
+            </div>
+        </footer>
+
+    </div>
+
+</div>
+
+{% block modals %}{% endblock %}
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    function actualizarBarraInferior() {
+        const ahora = new Date();
+        const horas = String(ahora.getHours()).padStart(2, '0');
+        const minutos = String(ahora.getMinutes()).padStart(2, '0');
+        const segundos = String(ahora.getSeconds()).padStart(2, '0');
+        document.getElementById('barraHora').textContent = `${horas}:${minutos}:${segundos}`;
+
+        const opcionesFecha = { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' };
+        let textoFecha = ahora.toLocaleDateString('es-MX', opcionesFecha);
+        textoFecha = textoFecha.charAt(0).toUpperCase() + textoFecha.slice(1);
+        document.getElementById('barraFecha').textContent = textoFecha;
+    }
+
+    actualizarBarraInferior();
+    setInterval(actualizarBarraInferior, 1000);
+</script>
+{% block extra_scripts %}{% endblock %}
+</body>
+</html>

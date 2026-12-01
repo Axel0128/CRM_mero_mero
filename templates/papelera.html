@@ -1,571 +1,481 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Papelera - CRM CCIE</title>
-    <!-- Cargamos Bootstrap 5 para el diseño responsivo y Bootstrap Icons para los iconos -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-    <style>
-        /* ==================== PALETA DE COLORES OFICIAL DEL CRM ==================== */
-        :root {
-            --verde-oscuro: #103B32;     /* Fondo principal del menú lateral */
-            --verde-secundario: #20574B; /* Degradado del menú lateral */
-            --verde-salvia: #649474;     /* Opción seleccionada en el menú */
-            --verde-principal: #086B0C;  /* Botones e iconos principales */
-            --verde-claro: #D9F5CE;      /* Etiquetas de tipo/rol */
-            --verde-pastel: #E7F3E7;     /* Encabezados de tabla y recuadros informativos */
-            --blanco: #FFFFFF;           /* Fondo de tarjetas y tablas */
-            --gris-fondo: #F5F6FA;       /* Fondo general detrás de las tarjetas */
-            --gris-bordes: #DFE3E8;      /* Líneas divisorias y contornos */
-            --gris-secundario: #62676D;  /* Subtítulos y textos de apoyo */
-            --negro-suave: #11151C;      /* Títulos y texto principal */
-            --rojo: #DC2626;             /* Botones de eliminar definitivamente */
-            --rojo-pastel: #FCE2E2;      /* Fondo suave para alertas o botones de baja */
-        }
+{# Heredamos el menú lateral y la barra inferior expandida desde base.html #}
+{% extends "base.html" %}
+{% block title %}Papelera - CRM CCIE{% endblock %}
 
-        body {
-            background-color: var(--gris-fondo);
-            color: var(--negro-suave);
-            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-        }
+{% block extra_head %}
+<style>
+    /* ==================== ESTILOS PROPIOS DE LA VISTA PAPELERA ==================== */
+    .card-ccie {
+        background-color: var(--blanco);
+        border: 1px solid var(--gris-bordes);
+        border-radius: 14px;
+        box-shadow: 0 2px 10px rgba(16, 59, 50, 0.04);
+    }
 
-        /* ==================== ESTILOS DEL MENÚ LATERAL IZQUIERDO ==================== */
-        .sidebar-ccie {
-            width: 230px;
-            min-height: 100vh;
-            background: linear-gradient(180deg, var(--verde-oscuro) 0%, var(--verde-secundario) 100%);
-            flex-shrink: 0;
-        }
+    .icono-kpi {
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        background-color: var(--verde-pastel);
+        color: var(--verde-principal);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.3rem;
+        flex-shrink: 0;
+    }
 
-        .sidebar-ccie .nav-link {
-            color: var(--blanco);
-            border-radius: 8px;
-            padding: 10px 14px;
-            font-weight: 500;
-            text-decoration: none;
-        }
+    .numero-kpi {
+        color: var(--verde-principal);
+        font-size: 1.55rem;
+        font-weight: 800;
+        line-height: 1.1;
+    }
 
-        .sidebar-ccie .nav-link:hover {
-            background-color: rgba(100, 148, 116, 0.35);
-            color: var(--blanco);
-        }
+    /* Tabla de prospectos en papelera */
+    .tabla-ccie thead th {
+        background-color: var(--verde-pastel);
+        color: var(--verde-oscuro);
+        font-weight: 600;
+        font-size: 0.84rem;
+        border-bottom: 1px solid var(--gris-bordes);
+        padding: 10px 12px;
+    }
 
-        /* Resalta en verde salvia la sección en la que estamos (Papelera) */
-        .sidebar-ccie .nav-link.active {
-            background-color: var(--verde-salvia);
-            color: var(--blanco);
-            font-weight: 600;
-        }
+    .tabla-ccie tbody td {
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--gris-bordes);
+        vertical-align: middle;
+        font-size: 0.88rem;
+    }
 
-        /* ==================== TARJETAS DE MÉTRICAS (KPIs) ==================== */
-        .card-ccie {
-            background-color: var(--blanco);
-            border: 1px solid var(--gris-bordes);
-            border-radius: 14px;
-            box-shadow: 0 2px 10px rgba(16, 59, 50, 0.04);
-        }
+    /* Manita al pasar el mouse para indicar que toda la fila es clickeable */
+    .tabla-ccie tbody tr {
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+    }
 
-        .icono-kpi {
-            width: 44px;
-            height: 44px;
-            border-radius: 10px;
-            background-color: var(--verde-pastel);
-            color: var(--verde-principal);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.3rem;
-            flex-shrink: 0;
-        }
+    /* Al pasar el mouse o seleccionar una fila, se pinta de verde pastel */
+    .tabla-ccie tbody tr:hover,
+    .tabla-ccie tbody tr.fila-seleccionada {
+        background-color: var(--verde-pastel);
+    }
 
-        .numero-kpi {
-            color: var(--verde-principal);
-            font-size: 1.55rem;
-            font-weight: 800;
-            line-height: 1.1;
-        }
+    /* Etiquetas y botones */
+    .badge-tipo {
+        background-color: var(--verde-claro);
+        color: var(--verde-oscuro);
+        font-weight: 600;
+        padding: 4px 10px;
+        border-radius: 50px;
+        font-size: 0.76rem;
+        display: inline-block;
+    }
 
-        /* ==================== TABLA DE PROSPECTOS EN PAPELERA ==================== */
-        .tabla-ccie thead th {
-            background-color: var(--verde-pastel);
-            color: var(--verde-oscuro);
-            font-weight: 600;
-            font-size: 0.84rem;
-            border-bottom: 1px solid var(--gris-bordes);
-            padding: 10px 12px;
-        }
+    .btn-accion-tabla {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--gris-bordes);
+        background-color: var(--blanco);
+        transition: all 0.15s ease;
+        padding: 0;
+    }
 
-        .tabla-ccie tbody td {
-            padding: 10px 12px;
-            border-bottom: 1px solid var(--gris-bordes);
-            vertical-align: middle;
-            font-size: 0.88rem;
-        }
+    .btn-accion-restaurar {
+        color: var(--verde-principal);
+    }
+    .btn-accion-restaurar:hover {
+        background-color: var(--verde-claro);
+        border-color: var(--verde-principal);
+    }
 
-        /* Ponemos la manita al pasar el mouse para indicar que toda la fila es clickeable */
-        .tabla-ccie tbody tr {
-            cursor: pointer;
-            transition: background-color 0.15s ease;
-        }
+    .btn-accion-eliminar {
+        color: var(--rojo);
+    }
+    .btn-accion-eliminar:hover {
+        background-color: var(--rojo-pastel);
+        border-color: var(--rojo);
+    }
 
-        /* Cuando pasamos el mouse o seleccionamos una fila, se pinta de verde pastel */
-        .tabla-ccie tbody tr:hover,
-        .tabla-ccie tbody tr.fila-seleccionada {
-            background-color: var(--verde-pastel);
-        }
+    .btn-principal {
+        background-color: var(--verde-principal);
+        color: var(--blanco);
+        border: none;
+        font-weight: 600;
+        border-radius: 9px;
+        padding: 8px 14px;
+        font-size: 0.9rem;
+    }
 
-        /* ==================== ETIQUETAS Y BOTONES ==================== */
-        .badge-tipo {
-            background-color: var(--verde-claro);
-            color: var(--verde-oscuro);
-            font-weight: 600;
-            padding: 4px 10px;
-            border-radius: 50px;
-            font-size: 0.76rem;
-            display: inline-block;
-        }
+    .btn-principal:hover {
+        background-color: var(--verde-oscuro);
+        color: var(--blanco);
+    }
 
-        .badge-rol {
-            background-color: var(--verde-claro);
-            color: var(--verde-oscuro);
-            font-weight: 600;
-        }
+    .btn-eliminar-fuerte {
+        background-color: var(--rojo-pastel);
+        color: var(--rojo);
+        border: 1px solid rgba(220, 38, 38, 0.35);
+        font-weight: 600;
+        border-radius: 9px;
+        padding: 8px 14px;
+        font-size: 0.9rem;
+    }
 
-        /* Botoncitos cuadrados de cada fila (Reasignar y Eliminar) */
-        .btn-accion-tabla {
-            width: 30px;
-            height: 30px;
-            border-radius: 8px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            border: 1px solid var(--gris-bordes);
-            background-color: var(--blanco);
-            transition: all 0.15s ease;
-            padding: 0;
-        }
+    .btn-eliminar-fuerte:hover {
+        background-color: var(--rojo);
+        color: var(--blanco);
+    }
 
-        .btn-accion-restaurar {
-            color: var(--verde-principal);
-        }
-        .btn-accion-restaurar:hover {
-            background-color: var(--verde-claro);
-            border-color: var(--verde-principal);
-        }
+    .banner-informativo {
+        background-color: var(--verde-pastel);
+        border: 1px solid var(--verde-claro);
+        border-radius: 10px;
+        color: var(--verde-oscuro);
+    }
 
-        .btn-accion-eliminar {
-            color: var(--rojo);
-        }
-        .btn-accion-eliminar:hover {
-            background-color: var(--rojo-pastel);
-            border-color: var(--rojo);
-        }
+    /* Cajas de solo lectura para mostrar los datos de auditoría en el panel derecho */
+    .campo-lectura {
+        background-color: var(--gris-fondo);
+        border: 1px solid var(--gris-bordes);
+        border-radius: 8px;
+        font-size: 0.85rem;
+        padding: 6px 10px;
+        color: var(--negro-suave);
+    }
 
-        /* Botones principales del panel desplegable derecho */
-        .btn-principal {
-            background-color: var(--verde-principal);
-            color: var(--blanco);
-            border: none;
-            font-weight: 600;
-            border-radius: 9px;
-            padding: 8px 14px;
-            font-size: 0.9rem;
-        }
+    /* Lista desplegable para elegir al nuevo asesor */
+    .select-reasignar {
+        border: 1px solid var(--verde-salvia);
+        border-radius: 8px;
+        font-size: 0.88rem;
+        padding: 7px 10px;
+        font-weight: 600;
+        color: var(--verde-oscuro);
+        background-color: var(--verde-pastel);
+    }
 
-        .btn-principal:hover {
-            background-color: var(--verde-oscuro);
-            color: var(--blanco);
-        }
+    .select-reasignar:focus {
+        border-color: var(--verde-principal);
+        box-shadow: 0 0 0 0.2rem rgba(8, 107, 12, 0.18);
+    }
+</style>
+{% endblock %}
 
-        .btn-eliminar-fuerte {
-            background-color: var(--rojo-pastel);
-            color: var(--rojo);
-            border: 1px solid rgba(220, 38, 38, 0.35);
-            font-weight: 600;
-            border-radius: 9px;
-            padding: 8px 14px;
-            font-size: 0.9rem;
-        }
+{% block content %}
+<!-- Ruta de navegación arriba -->
+<div class="small texto-secundario mb-2 d-flex align-items-center gap-2">
+    <a href="/panel" class="text-decoration-none texto-secundario"><i class="bi bi-house-door"></i></a>
+    <span>&gt;</span>
+    <a href="/panel" class="text-decoration-none texto-secundario">Inicio</a>
+    <span>&gt;</span>
+    <span class="fw-semibold" style="color: var(--negro-suave);">Papelera</span>
+</div>
 
-        .btn-eliminar-fuerte:hover {
-            background-color: var(--rojo);
-            color: var(--blanco);
-        }
-
-        .banner-informativo {
-            background-color: var(--verde-pastel);
-            border: 1px solid var(--verde-claro);
-            border-radius: 10px;
-            color: var(--verde-oscuro);
-        }
-
-        /* Cajas de solo lectura para mostrar los datos de auditoría en el panel derecho */
-        .campo-lectura {
-            background-color: var(--gris-fondo);
-            border: 1px solid var(--gris-bordes);
-            border-radius: 8px;
-            font-size: 0.85rem;
-            padding: 6px 10px;
-            color: var(--negro-suave);
-        }
-
-        /* Lista desplegable para elegir al nuevo asesor */
-        .select-reasignar {
-            border: 1px solid var(--verde-salvia);
-            border-radius: 8px;
-            font-size: 0.88rem;
-            padding: 7px 10px;
-            font-weight: 600;
-            color: var(--verde-oscuro);
-            background-color: var(--verde-pastel);
-        }
-
-        .select-reasignar:focus {
-            border-color: var(--verde-principal);
-            box-shadow: 0 0 0 0.2rem rgba(8, 107, 12, 0.18);
-        }
-
-        .texto-secundario {
-            color: var(--gris-secundario);
-        }
-    </style>
-</head>
-<body>
-
-<div class="d-flex min-vh-100">
-
-    <!-- ==================== 1. MENÚ LATERAL IZQUIERDO ==================== -->
-    <div class="sidebar-ccie text-white d-flex flex-column p-3">
-        <!-- Logo de CCIE arriba del menú -->
-        <div class="bg-white rounded-3 p-2 mb-4 text-center">
-            <img src="{{ url_for('static', filename='Logo ccie.jpeg') }}" alt="Logo CCIE"
-                 style="max-width: 135px; height: auto; mix-blend-mode: multiply; filter: contrast(1.06) brightness(1.04);">
+<!-- Título e instrucciones de la sección -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex align-items-center gap-3">
+        <div class="icono-kpi">
+            <i class="bi bi-trash3"></i>
         </div>
-
-        <!-- Opciones de navegación del Administrador -->
-        <div class="nav flex-column nav-pills gap-2">
-            <a href="/panel" class="nav-link text-start">Prospectos</a>
-            <a href="#" class="nav-link text-start">Clientes</a>
-            <a href="#" class="nav-link text-start">Ventas</a>
-            <a href="#" class="nav-link text-start">Cursos</a>
-            <a href="#" class="nav-link text-start">Usuarios</a>
-            <a href="/dashboard" class="nav-link text-start">Dashboard</a>
-            <a href="#" class="nav-link text-start">Clasificaciones</a>
-            <a href="/papelera" class="nav-link active text-start">Papelera</a>
+        <div>
+            <h4 class="mb-0 fw-bold">Papelera</h4>
+            <p class="mb-0 texto-secundario small">
+                Haz clic en cualquier prospecto para ver sus detalles, reasignarlo a otro asesor o restaurarlo
+            </p>
         </div>
+    </div>
+</div>
 
-        <!-- Botón para salir de la sesión -->
-        <div class="mt-auto pt-3 border-top border-light border-opacity-25">
-            <a href="/logout" class="btn btn-outline-light btn-sm w-100">Cerrar Sesión</a>
+<!-- Alertas que aparecen cuando restauramos o eliminamos un prospecto -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, msg in messages %}
+            <div class="alert alert-{{ category if category in ['success', 'danger'] else 'info' }} alert-dismissible fade show py-2 mb-3" role="alert">
+                {{ msg }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+{% endwith %}
+
+<!-- ==================== TARJETAS DE RESUMEN (KPIs) ==================== -->
+<div class="row g-3 mb-3">
+    <!-- Tarjeta 1: Cuántos prospectos hay en total en la papelera -->
+    <div class="col-md-4">
+        <div class="card-ccie p-3 py-2 d-flex align-items-center gap-3">
+            <div class="icono-kpi">
+                <i class="bi bi-people"></i>
+            </div>
+            <div>
+                <div class="small fw-semibold texto-secundario">Total en Papelera</div>
+                <div class="numero-kpi">{{ datos.total_papelera }}</div>
+            </div>
         </div>
     </div>
 
-    <!-- ==================== 2. CONTENIDO PRINCIPAL DERECHO ==================== -->
-    <div class="flex-grow-1 d-flex flex-column" style="min-width: 0;">
-
-        <!-- Barra superior blanca con saludo y datos del usuario logueado -->
-        <div class="bg-white border-bottom px-4 py-2 d-flex justify-content-between align-items-center"
-             style="border-color: var(--gris-bordes) !important;">
-            <div>
-                <h5 class="mb-0 fw-bold">¡Hola, {{ user.nombre }}!</h5>
-                <small class="texto-secundario">Gestión y auditoría de clientes inmobiliarios</small>
+    <!-- Tarjeta 2: Fecha y hora en que se mandó el último prospecto a la papelera -->
+    <div class="col-md-4">
+        <div class="card-ccie p-3 py-2 d-flex align-items-center gap-3">
+            <div class="icono-kpi">
+                <i class="bi bi-clock-history"></i>
             </div>
-
-            <div class="text-end">
-                <div class="fw-semibold small">{{ user.email }}</div>
-                <span class="badge badge-rol text-uppercase">{{ user.perfil }}</span>
+            <div>
+                <div class="small fw-semibold texto-secundario">Último enviado</div>
+                <div class="fw-bold fs-5" style="color: var(--verde-oscuro);">{{ datos.fecha_ultimo }}</div>
             </div>
         </div>
+    </div>
 
-        <!-- Área de trabajo de Papelera -->
-        <div class="p-3 px-4 flex-grow-1 d-flex flex-column">
+    <!-- Tarjeta 3: Prospectos listos para ser restaurados o reasignados -->
+    <div class="col-md-4">
+        <div class="card-ccie p-3 py-2 d-flex align-items-center gap-3">
+            <div class="icono-kpi">
+                <i class="bi bi-arrow-counterclockwise"></i>
+            </div>
+            <div>
+                <div class="small fw-semibold texto-secundario">Disponibles para restaurar</div>
+                <div class="numero-kpi">{{ datos.total_papelera }}</div>
+            </div>
+        </div>
+    </div>
+</div>
 
-            <!-- Título e instrucciones de la sección -->
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="icono-kpi">
-                        <i class="bi bi-trash3"></i>
-                    </div>
-                    <div>
-                        <h4 class="mb-0 fw-bold">Papelera</h4>
-                        <p class="mb-0 texto-secundario small">
-                            Haz clic en cualquier prospecto para ver sus detalles, reasignarlo a otro asesor o restaurarlo
-                        </p>
-                    </div>
+<!-- ==================== CONTENEDOR DE TABLA + PANEL DESPLEGABLE ==================== -->
+<div class="row g-3 mb-3">
+
+    <!-- COLUMNA IZQUIERDA: Tabla de prospectos (empieza ocupando las 12 columnas = 100% del ancho) -->
+    <div class="col-12" id="columnaTabla">
+        <div class="card-ccie p-3 h-100 d-flex flex-column">
+
+            <!-- Barra superior de la tabla: botón de actualizar y buscador rápido -->
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="btn btn-sm btn-principal rounded-pill px-3">
+                        Todos ({{ datos.total_papelera }})
+                    </span>
+                    <a href="/papelera" class="btn btn-sm btn-light border rounded-pill px-3">
+                        Actualizar
+                    </a>
+                </div>
+
+                <div style="min-width: 260px;">
+                    <input type="text" id="buscadorPapelera" class="form-control form-control-sm rounded-pill px-3"
+                           placeholder="Buscar por nombre, asesor o motivo..."
+                           onkeyup="filtrarTablaPapelera()">
                 </div>
             </div>
 
-            <!-- Alertas que aparecen cuando restauramos o eliminamos un prospecto -->
-            {% with messages = get_flashed_messages(with_categories=true) %}
-                {% if messages %}
-                    {% for category, msg in messages %}
-                        <div class="alert alert-{{ category if category in ['success', 'danger'] else 'info' }} alert-dismissible fade show py-2 mb-3" role="alert">
-                            {{ msg }}
-                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                        </div>
-                    {% endfor %}
-                {% endif %}
-            {% endwith %}
-
-            <!-- ==================== TARJETAS DE RESUMEN (KPIs) ==================== -->
-            <div class="row g-3 mb-3">
-                <!-- Tarjeta 1: Cuántos prospectos hay en total en la papelera -->
-                <div class="col-md-4">
-                    <div class="card-ccie p-3 py-2 d-flex align-items-center gap-3">
-                        <div class="icono-kpi">
-                            <i class="bi bi-people"></i>
-                        </div>
-                        <div>
-                            <div class="small fw-semibold texto-secundario">Total en Papelera</div>
-                            <div class="numero-kpi">{{ datos.total_papelera }}</div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Tarjeta 2: Fecha y hora en que se mandó el último prospecto a la papelera -->
-                <div class="col-md-4">
-                    <div class="card-ccie p-3 py-2 d-flex align-items-center gap-3">
-                        <div class="icono-kpi">
-                            <i class="bi bi-clock-history"></i>
-                        </div>
-                        <div>
-                            <div class="small fw-semibold texto-secundario">Último enviado</div>
-                            <div class="fw-bold fs-5" style="color: var(--verde-oscuro);">{{ datos.fecha_ultimo }}</div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Tarjeta 3: Prospectos listos para ser restaurados o reasignados -->
-                <div class="col-md-4">
-                    <div class="card-ccie p-3 py-2 d-flex align-items-center gap-3">
-                        <div class="icono-kpi">
-                            <i class="bi bi-arrow-counterclockwise"></i>
-                        </div>
-                        <div>
-                            <div class="small fw-semibold texto-secundario">Disponibles para restaurar</div>
-                            <div class="numero-kpi">{{ datos.total_papelera }}</div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- ==================== CONTENEDOR DE TABLA + PANEL DESPLEGABLE ==================== -->
-            <div class="row g-3 mb-3 flex-grow-1">
-
-                <!-- COLUMNA IZQUIERDA: Tabla de prospectos (empieza ocupando las 12 columnas = 100% del ancho) -->
-                <div class="col-12" id="columnaTabla">
-                    <div class="card-ccie p-3 h-100 d-flex flex-column">
-
-                        <!-- Barra superior de la tabla: botón de actualizar y buscador rápido -->
-                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                            <div class="d-flex align-items-center gap-2">
-                                <span class="btn btn-sm btn-principal rounded-pill px-3">
-                                    Todos ({{ datos.total_papelera }})
-                                </span>
-                                <a href="/papelera" class="btn btn-sm btn-light border rounded-pill px-3">
-                                    Actualizar
-                                </a>
-                            </div>
-
-                            <div style="min-width: 260px;">
-                                <input type="text" id="buscadorPapelera" class="form-control form-control-sm rounded-pill px-3"
-                                       placeholder="Buscar por nombre, asesor o motivo..."
-                                       onkeyup="filtrarTablaPapelera()">
-                            </div>
-                        </div>
-
-                        <!-- Tabla con los registros traídos desde MySQL -->
-                        <div class="table-responsive flex-grow-1">
-                            <table class="table tabla-ccie mb-0" id="tablaPapelera">
-                                <thead>
-                                    <tr>
-                                        <th>Prospecto</th>
-                                        <th>Tipo / Sección</th>
-                                        <th>Asesor anterior</th>
-                                        <th>Enviado por</th>
-                                        <th>Motivo</th>
-                                        <th>Fecha eliminación</th>
-                                        <th class="text-center">Acciones</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <!-- Recorremos cada prospecto que está en estado 'Papelera' -->
-                                    {% for p in datos.eliminados %}
-                                    <!-- Al darle clic a la fila, llamamos a abrirPanelDetalle() y le pasamos todos los datos del prospecto -->
-                                    <tr onclick='abrirPanelDetalle({{ p.id }}, {{ p.nombre_completo|tojson }}, {{ (p.telefono or "Sin teléfono")|tojson }}, {{ (p.correo or "Sin correo")|tojson }}, {{ p.tipo_mostrar|tojson }}, {{ (p.vendedor or "Sin asignar")|tojson }}, {{ (p.vendedor_id or "")|tojson }}, {{ (p.eliminado_por or "Desconocido")|tojson }}, {{ (p.fecha_fmt or "Sin fecha")|tojson }}, {{ (p.estado_anterior or "Nuevo")|tojson }}, {{ (p.motivo_papelera or "Sin motivo especificado")|tojson }}, this)'>
-                                        <td>
-                                            <div class="fw-semibold">{{ p.nombre_completo }}</div>
-                                            <div class="small texto-secundario">{{ p.telefono or 'Sin teléfono' }}</div>
-                                        </td>
-                                        <td>
-                                            <span class="badge-tipo">{{ p.tipo_mostrar }}</span>
-                                        </td>
-                                        <td>{{ p.vendedor or 'Sin asignar' }}</td>
-                                        <td class="fw-medium">{{ p.eliminado_por or 'Desconocido' }}</td>
-                                        <td style="max-width: 220px;" class="text-truncate" title="{{ p.motivo_papelera }}">
-                                            {{ p.motivo_papelera or 'Sin motivo especificado' }}
-                                        </td>
-                                        <td class="small texto-secundario text-nowrap">{{ p.fecha_fmt or '' }}</td>
-                                        <!-- stopPropagation evita que al darle clic al botón de borrar se dispare también el clic de la fila -->
-                                        <td class="text-center text-nowrap" onclick="event.stopPropagation();">
-                                            <!-- Botón 1: Abre el panel derecho para restaurar o cambiarle el asesor -->
-                                            <button type="button" class="btn-accion-tabla btn-accion-restaurar me-1"
-                                                    title="Restaurar o reasignar prospecto"
-                                                    onclick='abrirPanelDetalle({{ p.id }}, {{ p.nombre_completo|tojson }}, {{ (p.telefono or "Sin teléfono")|tojson }}, {{ (p.correo or "Sin correo")|tojson }}, {{ p.tipo_mostrar|tojson }}, {{ (p.vendedor or "Sin asignar")|tojson }}, {{ (p.vendedor_id or "")|tojson }}, {{ (p.eliminado_por or "Desconocido")|tojson }}, {{ (p.fecha_fmt or "Sin fecha")|tojson }}, {{ (p.estado_anterior or "Nuevo")|tojson }}, {{ (p.motivo_papelera or "Sin motivo especificado")|tojson }}, this.closest("tr"))'>
-                                                <i class="bi bi-person-plus"></i>
-                                            </button>
-
-                                            <!-- Botón 2: Elimina al prospecto permanentemente de la base de datos -->
-                                            <form method="POST" action="/papelera/eliminar/{{ p.id }}" class="d-inline"
-                                                  onsubmit="return confirm('¿Estás SEGURO de eliminar definitivamente a {{ p.nombre_completo }} de la base de datos? Esta acción NO se puede deshacer.');">
-                                                <button type="submit" class="btn-accion-tabla btn-accion-eliminar"
-                                                        title="Eliminar permanentemente">
-                                                    <i class="bi bi-trash3"></i>
-                                                </button>
-                                            </form>
-                                        </td>
-                                    </tr>
-                                    {% else %}
-                                    <!-- Si la papelera está vacía, mostramos este mensaje -->
-                                    <tr>
-                                        <td colspan="7" class="text-center py-5 texto-secundario">
-                                            No hay prospectos en la papelera actualmente.
-                                        </td>
-                                    </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
-
-                        <div class="pt-2 mt-2 border-top small texto-secundario" style="border-color: var(--gris-bordes) !important;">
-                            Mostrando {{ datos.total_papelera }} registro(s) en papelera
-                        </div>
-                    </div>
-                </div>
-
-                <!-- COLUMNA DERECHA: Panel de Detalle y Reasignación (Inicia oculto con la clase 'd-none' y se despliega al dar clic) -->
-                <div class="col-lg-4 d-none" id="columnaDetalle">
-                    <div class="card-ccie p-3 h-100 d-flex flex-column justify-content-between">
-                        <div>
-                            <!-- Encabezado del panel derecho con su botón (X) para cerrarlo -->
-                            <div class="d-flex justify-content-between align-items-center mb-2">
-                                <h6 class="fw-bold mb-0 d-flex align-items-center gap-2">
-                                    <i class="bi bi-person-gear" style="color: var(--verde-principal);"></i>
-                                    Restaurar y Reasignar Prospecto
-                                </h6>
-                                <button type="button" class="btn-close small" onclick="cerrarPanelDetalle()" title="Cerrar panel"></button>
-                            </div>
-
-                            <div class="banner-informativo p-2 px-3 small mb-2" style="font-size: 0.8rem;">
-                                Revisa el motivo de eliminación y elige a qué asesor se le asignará al restaurarlo.
-                            </div>
-
-                            <!-- Campos informativos del prospecto seleccionado -->
-                            <div class="row g-2 mb-2">
-                                <div class="col-7">
-                                    <label class="form-label small fw-semibold mb-1">Prospecto</label>
-                                    <input type="text" id="detNombre" class="form-control campo-lectura" readonly>
-                                </div>
-                                <div class="col-5">
-                                    <label class="form-label small fw-semibold mb-1">Teléfono</label>
-                                    <input type="text" id="detTelefono" class="form-control campo-lectura" readonly>
-                                </div>
-                            </div>
-
-                            <div class="row g-2 mb-2">
-                                <div class="col-6">
-                                    <label class="form-label small fw-semibold mb-1">Tipo / Sección</label>
-                                    <input type="text" id="detTipo" class="form-control campo-lectura" readonly>
-                                </div>
-                                <div class="col-6">
-                                    <label class="form-label small fw-semibold mb-1">Asesor anterior</label>
-                                    <input type="text" id="detVendedor" class="form-control campo-lectura" readonly>
-                                </div>
-                            </div>
-
-                            <div class="row g-2 mb-2">
-                                <div class="col-7">
-                                    <label class="form-label small fw-semibold mb-1">Enviado por</label>
-                                    <input type="text" id="detEnviadoPor" class="form-control campo-lectura" readonly>
-                                </div>
-                                <div class="col-5">
-                                    <label class="form-label small fw-semibold mb-1">Fecha eliminación</label>
-                                    <input type="text" id="detFecha" class="form-control campo-lectura" readonly>
-                                </div>
-                            </div>
-
-                            <div class="mb-2">
-                                <label class="form-label small fw-semibold mb-1">Motivo de envío a papelera</label>
-                                <textarea id="detMotivo" rows="2" class="form-control campo-lectura" readonly></textarea>
-                            </div>
-
-                            <!-- Formulario que envía el prospecto a /papelera/restaurar/<id> junto con el asesor elegido -->
-                            <form id="formRestaurarDetalle" method="POST" action=""
-                                  onsubmit="return confirmarAccionDetalle('restaurar');">
-                                <div class="mb-3">
-                                    <label for="selectNuevoVendedor" class="form-label small fw-bold mb-1" style="color: var(--verde-oscuro);">
-                                        Asignar / Reasignar a asesor: *
-                                    </label>
-                                    <!-- Lista desplegable con todos los vendedores de la base de datos -->
-                                    <select id="selectNuevoVendedor" name="vendedor_id" class="form-select select-reasignar" required>
-                                        {% for v in vendedores %}
-                                        <option value="{{ v.id }}">{{ v.nombre }}</option>
-                                        {% endfor %}
-                                    </select>
-                                </div>
-
-                                <div class="d-flex gap-2">
-                                    <button type="submit" class="btn btn-principal flex-grow-1">
-                                        Restaurar y Asignar
-                                    </button>
-                                    <button type="button" class="btn btn-light border" onclick="cerrarPanelDetalle()">
-                                        Cancelar
-                                    </button>
-                                </div>
-                            </form>
-                        </div>
-
-                        <!-- Formulario inferior para eliminar el prospecto definitivamente de la base de datos -->
-                        <div class="pt-2 mt-2 border-top" style="border-color: var(--gris-bordes) !important;">
-                            <form id="formEliminarDetalle" method="POST" action=""
-                                  onsubmit="return confirmarAccionDetalle('eliminar');">
-                                <button type="submit" class="btn btn-eliminar-fuerte w-100">
-                                    Eliminar Permanentemente
+            <!-- Tabla con los registros traídos desde MySQL -->
+            <div class="table-responsive flex-grow-1">
+                <table class="table tabla-ccie mb-0" id="tablaPapelera">
+                    <thead>
+                        <tr>
+                            <th>Prospecto</th>
+                            <th>Tipo / Sección</th>
+                            <th>Asesor anterior</th>
+                            <th>Enviado por</th>
+                            <th>Motivo</th>
+                            <th>Fecha eliminación</th>
+                            <th class="text-center">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Recorremos cada prospecto que está en estado 'Papelera' usando atributos data-* limpios -->
+                        {% for p in datos.eliminados %}
+                        <tr class="fila-prospecto-papelera"
+                            data-id="{{ p.id }}"
+                            data-nombre="{{ p.nombre_completo }}"
+                            data-telefono="{{ p.telefono or 'Sin teléfono' }}"
+                            data-tipo="{{ p.tipo_mostrar }}"
+                            data-vendedor="{{ p.vendedor or 'Sin asignar' }}"
+                            data-vendedor-id="{{ p.vendedor_id or '' }}"
+                            data-enviado="{{ p.eliminado_por or 'Desconocido' }}"
+                            data-fecha="{{ p.fecha_fmt or 'Sin fecha' }}"
+                            data-estado="{{ p.estado_anterior or 'Nuevo' }}"
+                            data-motivo="{{ p.motivo_papelera or 'Sin motivo especificado' }}"
+                            onclick="abrirPanelDetalle(this)">
+                            <td>
+                                <div class="fw-semibold">{{ p.nombre_completo }}</div>
+                                <div class="small texto-secundario">{{ p.telefono or 'Sin teléfono' }}</div>
+                            </td>
+                            <td>
+                                <span class="badge-tipo">{{ p.tipo_mostrar }}</span>
+                            </td>
+                            <td>{{ p.vendedor or 'Sin asignar' }}</td>
+                            <td class="fw-medium">{{ p.eliminado_por or 'Desconocido' }}</td>
+                            <td style="max-width: 220px;" class="text-truncate" title="{{ p.motivo_papelera }}">
+                                {{ p.motivo_papelera or 'Sin motivo especificado' }}
+                            </td>
+                            <td class="small texto-secundario text-nowrap">{{ p.fecha_fmt or '' }}</td>
+                            <!-- stopPropagation evita que al darle clic al botón de borrar se dispare también el clic de la fila -->
+                            <td class="text-center text-nowrap" onclick="event.stopPropagation();">
+                                <!-- Botón 1: Abre el panel derecho para restaurar o cambiarle el asesor -->
+                                <button type="button" class="btn-accion-tabla btn-accion-restaurar me-1"
+                                        title="Restaurar o reasignar prospecto"
+                                        onclick="abrirPanelDetalle(this.closest('tr'))">
+                                    <i class="bi bi-person-plus"></i>
                                 </button>
-                            </form>
-                        </div>
+
+                                <!-- Botón 2: Elimina al prospecto permanentemente de la base de datos -->
+                                <form method="POST" action="/papelera/eliminar/{{ p.id }}" class="d-inline form-eliminar-fila"
+                                      data-nombre="{{ p.nombre_completo }}">
+                                    <button type="submit" class="btn-accion-tabla btn-accion-eliminar"
+                                            title="Eliminar permanentemente">
+                                        <i class="bi bi-trash3"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <!-- Si la papelera está vacía, mostramos este mensaje -->
+                        <tr>
+                            <td colspan="7" class="text-center py-5 texto-secundario">
+                                No hay prospectos en la papelera actualmente.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="pt-2 mt-2 border-top small texto-secundario" style="border-color: var(--gris-bordes) !important;">
+                Mostrando {{ datos.total_papelera }} registro(s) en papelera
+            </div>
+        </div>
+    </div>
+
+    <!-- COLUMNA DERECHA: Panel de Detalle y Reasignación (Inicia oculto con la clase 'd-none' y se despliega al dar clic) -->
+    <div class="col-lg-4 d-none" id="columnaDetalle">
+        <div class="card-ccie p-3 h-100 d-flex flex-column justify-content-between">
+            <div>
+                <!-- Encabezado del panel derecho con su botón (X) para cerrarlo -->
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h6 class="fw-bold mb-0 d-flex align-items-center gap-2">
+                        <i class="bi bi-person-gear" style="color: var(--verde-principal);"></i>
+                        Restaurar y Reasignar Prospecto
+                    </h6>
+                    <button type="button" class="btn-close small" onclick="cerrarPanelDetalle()" title="Cerrar panel"></button>
+                </div>
+
+                <div class="banner-informativo p-2 px-3 small mb-2" style="font-size: 0.8rem;">
+                    Revisa el motivo de eliminación y elige a qué asesor se le asignará al restaurarlo.
+                </div>
+
+                <!-- Campos informativos del prospecto seleccionado -->
+                <div class="row g-2 mb-2">
+                    <div class="col-7">
+                        <label class="form-label small fw-semibold mb-1">Prospecto</label>
+                        <input type="text" id="detNombre" class="form-control campo-lectura" readonly>
+                    </div>
+                    <div class="col-5">
+                        <label class="form-label small fw-semibold mb-1">Teléfono</label>
+                        <input type="text" id="detTelefono" class="form-control campo-lectura" readonly>
                     </div>
                 </div>
 
-            </div>
-
-            <!-- Recuadro informativo hasta abajo -->
-            <div class="banner-informativo p-2 px-3 d-flex align-items-center gap-3">
-                <i class="bi bi-shield-check fs-4" style="color: var(--verde-principal);"></i>
-                <div class="small">
-                    <strong>Gestión de eliminados:</strong>
-                    Haz clic sobre cualquier registro de la tabla para desplegar el panel derecho, revisar el motivo y restaurarlo con el mismo asesor o reasignarlo a otro.
+                <div class="row g-2 mb-2">
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold mb-1">Tipo / Sección</label>
+                        <input type="text" id="detTipo" class="form-control campo-lectura" readonly>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold mb-1">Asesor anterior</label>
+                        <input type="text" id="detVendedor" class="form-control campo-lectura" readonly>
+                    </div>
                 </div>
+
+                <div class="row g-2 mb-2">
+                    <div class="col-7">
+                        <label class="form-label small fw-semibold mb-1">Enviado por</label>
+                        <input type="text" id="detEnviadoPor" class="form-control campo-lectura" readonly>
+                    </div>
+                    <div class="col-5">
+                        <label class="form-label small fw-semibold mb-1">Fecha eliminación</label>
+                        <input type="text" id="detFecha" class="form-control campo-lectura" readonly>
+                    </div>
+                </div>
+
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold mb-1">Motivo de envío a papelera</label>
+                    <textarea id="detMotivo" rows="2" class="form-control campo-lectura" readonly></textarea>
+                </div>
+
+                <!-- Formulario que envía el prospecto a /papelera/restaurar/<id> junto con el asesor elegido -->
+                <form id="formRestaurarDetalle" method="POST" action=""
+                      onsubmit="return confirmarAccionDetalle('restaurar');">
+                    <div class="mb-3">
+                        <label for="selectNuevoVendedor" class="form-label small fw-bold mb-1" style="color: var(--verde-oscuro);">
+                            Asignar / Reasignar a asesor: *
+                        </label>
+                        <!-- Lista desplegable con todos los vendedores de la base de datos -->
+                        <select id="selectNuevoVendedor" name="vendedor_id" class="form-select select-reasignar" required>
+                            {% for v in vendedores %}
+                            <option value="{{ v.id }}">{{ v.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-principal flex-grow-1">
+                            Restaurar y Asignar
+                        </button>
+                        <button type="button" class="btn btn-light border" onclick="cerrarPanelDetalle()">
+                            Cancelar
+                        </button>
+                    </div>
+                </form>
             </div>
 
+            <!-- Formulario inferior para eliminar el prospecto definitivamente de la base de datos -->
+            <div class="pt-2 mt-2 border-top" style="border-color: var(--gris-bordes) !important;">
+                <form id="formEliminarDetalle" method="POST" action=""
+                      onsubmit="return confirmarAccionDetalle('eliminar');">
+                    <button type="submit" class="btn btn-eliminar-fuerte w-100">
+                        Eliminar Permanentemente
+                    </button>
+                </form>
+            </div>
         </div>
     </div>
 
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<!-- Recuadro informativo hasta abajo -->
+<div class="banner-informativo p-2 px-3 d-flex align-items-center gap-3">
+    <i class="bi bi-shield-check fs-4" style="color: var(--verde-principal);"></i>
+    <div class="small">
+        <strong>Gestión de eliminados:</strong>
+        Haz clic sobre cualquier registro de la tabla para desplegar el panel derecho, revisar el motivo y restaurarlo con el mismo asesor o reasignarlo a otro.
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
 <script>
     // Guardamos el nombre del prospecto que está seleccionado actualmente para usarlo en los mensajes de confirmación
     let prospectoSeleccionadoNombre = "";
 
-    // Función que se ejecuta al darle clic a un prospecto de la tabla:
-    // 1. Reduce la tabla a 8 columnas y muestra el panel derecho de 4 columnas
-    // 2. Rellena todos los campos con la información del prospecto
-    // 3. Preselecciona a su asesor anterior en la lista desplegable
-    function abrirPanelDetalle(id, nombre, telefono, correo, tipo, vendedor, vendedorId, enviadoPor, fecha, estadoPrevio, motivo, filaElemento) {
-        prospectoSeleccionadoNombre = nombre;
+    // Confirmación al eliminar desde el botoncito rojo de la fila
+    document.querySelectorAll(".form-eliminar-fila").forEach(form => {
+        form.addEventListener("submit", function(e) {
+            const nombre = this.dataset.nombre || "este prospecto";
+            if (!confirm("¿Estás SEGURO de eliminar definitivamente a '" + nombre + "' de la base de datos? Esta acción NO se puede deshacer.")) {
+                e.preventDefault();
+            }
+        });
+    });
+
+    // Función que se ejecuta al darle clic a un prospecto de la tabla leyendo sus atributos data-*
+    function abrirPanelDetalle(filaElemento) {
+        if (!filaElemento) return;
+
+        const d = filaElemento.dataset;
+        prospectoSeleccionadoNombre = d.nombre;
 
         // Desplegamos la columna derecha quitándole 'd-none' y ajustamos el ancho de la tabla
         const colTabla = document.getElementById("columnaTabla");
@@ -575,36 +485,33 @@
         colDetalle.classList.remove("d-none");
 
         // Llenamos las cajas de texto del panel derecho con los datos del prospecto
-        document.getElementById("detNombre").value = nombre;
-        document.getElementById("detTelefono").value = telefono;
-        document.getElementById("detTipo").value = tipo;
-        document.getElementById("detVendedor").value = vendedor + " (Estado: " + estadoPrevio + ")";
-        document.getElementById("detEnviadoPor").value = enviadoPor;
-        document.getElementById("detFecha").value = fecha;
-        document.getElementById("detMotivo").value = motivo;
+        document.getElementById("detNombre").value = d.nombre;
+        document.getElementById("detTelefono").value = d.telefono;
+        document.getElementById("detTipo").value = d.tipo;
+        document.getElementById("detVendedor").value = d.vendedor + " (Estado: " + d.estado + ")";
+        document.getElementById("detEnviadoPor").value = d.enviado;
+        document.getElementById("detFecha").value = d.fecha;
+        document.getElementById("detMotivo").value = d.motivo;
 
         // Dejamos seleccionado por defecto en el combo al asesor que ya lo tenía antes
         const selectVendedor = document.getElementById("selectNuevoVendedor");
-        if (vendedorId) {
-            selectVendedor.value = String(vendedorId);
+        if (d.vendedorId) {
+            selectVendedor.value = String(d.vendedorId);
         } else if (selectVendedor.options.length > 0) {
             selectVendedor.selectedIndex = 0;
         }
 
         // Actualizamos la URL a la que van a apuntar los botones de Restaurar y Eliminar
-        document.getElementById("formRestaurarDetalle").action = "/papelera/restaurar/" + id;
-        document.getElementById("formEliminarDetalle").action = "/papelera/eliminar/" + id;
+        document.getElementById("formRestaurarDetalle").action = "/papelera/restaurar/" + d.id;
+        document.getElementById("formEliminarDetalle").action = "/papelera/eliminar/" + d.id;
 
         // Quitamos el color de selección a las demás filas y pintamos de verde pastel solo la fila clickeada
         const filas = document.querySelectorAll("#tablaPapelera tbody tr");
         filas.forEach(f => f.classList.remove("fila-seleccionada"));
-        if (filaElemento) {
-            filaElemento.classList.add("fila-seleccionada");
-        }
+        filaElemento.classList.add("fila-seleccionada");
     }
 
     // Función para ocultar el panel derecho cuando le damos a la 'X' o a 'Cancelar'
-    // Regresa la tabla a su ancho completo de 12 columnas
     function cerrarPanelDetalle() {
         const colTabla = document.getElementById("columnaTabla");
         const colDetalle = document.getElementById("columnaDetalle");
@@ -612,7 +519,6 @@
         colTabla.classList.remove("col-lg-8");
         colTabla.classList.add("col-12");
 
-        // Desmarcamos la fila que estaba seleccionada
         const filas = document.querySelectorAll("#tablaPapelera tbody tr");
         filas.forEach(f => f.classList.remove("fila-seleccionada"));
     }
@@ -635,11 +541,10 @@
         const filas = document.querySelectorAll("#tablaPapelera tbody tr");
 
         filas.forEach(fila => {
-            if (fila.cells.length < 2) return; // Ignoramos la fila de "No hay prospectos"
+            if (fila.cells.length < 2) return;
             const textoFila = fila.innerText.toLowerCase();
             fila.style.display = textoFila.includes(filtro) ? "" : "none";
         });
     }
 </script>
-</body>
-</html>
+{% endblock %}
