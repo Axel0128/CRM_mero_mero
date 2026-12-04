@@ -97,6 +97,13 @@
             justify-content: center;
             flex-shrink: 0;
             letter-spacing: 0.5px;
+            overflow: hidden;
+        }
+
+        .avatar-iniciales img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
         }
 
         .btn-cerrar-sesion {
@@ -234,8 +241,8 @@
             </a>
             <a href="/usuarios"
                class="nav-link {% if request.path.startswith('/usuarios') or request.path.startswith('/accesos') %}active{% endif %}">
-                <i class="bi bi-shield-lock"></i>
-                <span>Accesos y Usuarios</span>
+                <i class="bi bi-person-badge"></i>
+                <span>Usuarios</span>
             </a>
             {% endif %}
 
@@ -262,13 +269,21 @@
         <!-- Bloque inferior del usuario + botón Cerrar sesión -->
         <div class="mt-auto p-3 pt-2 border-top border-light border-opacity-10">
             <div class="sidebar-user-card d-flex align-items-center gap-2 mb-2">
-                <div class="avatar-iniciales">{{ iniciales }}</div>
+                <div class="avatar-iniciales">
+                    {% if user.foto_archivo %}
+                    <img src="{{ url_for('static', filename='uploads/fotos/' ~ user.foto_archivo) }}" alt="{{ user.nombre }}">
+                    {% else %}
+                    {{ iniciales }}
+                    {% endif %}
+                </div>
                 <div class="overflow-hidden">
                     <div class="fw-bold text-white text-truncate" style="font-size: 0.87rem;">
                         {{ user.nombre }}
                     </div>
                     <div class="text-truncate" style="font-size: 0.74rem; color: rgba(255, 255, 255, 0.68);">
-                        {% if user.perfil == 'asesor' %}
+                        {% if user.puesto %}
+                            {{ user.puesto }}
+                        {% elif user.perfil == 'asesor' %}
                             Asesor inmobiliario
                         {% elif user.perfil == 'directivo' %}
                             Directivo CCIE

@@ -1,8 +1,21 @@
 """
-Servicio de lógica de negocio para Usuarios, Accesos y Licencias:
-Altas, edición, suspensión/reactivación, eliminación, consulta de vendedores y asignación de metas (0% Tkinter).
+Servicio de lógica de negocio para Usuarios y Credenciales Corporativas:
+Altas, edición, eliminación, consulta de vendedores y asignación de metas (0% Tkinter).
 """
 from utils.helpers import validar_email
+
+PUESTO_POR_PERFIL = {
+    'administrador': 'Administrador General',
+    'directivo': 'Directivo CCIE',
+    'asesor': 'Asesor Inmobiliario'
+}
+
+
+def _calcular_iniciales(nombre):
+    partes = (nombre or 'US').strip().split()
+    if len(partes) > 1:
+        return (partes[0][0] + partes[1][0]).upper()
+    return (nombre or 'US')[:2].upper()
 
 
 class UsuariosService:
@@ -13,82 +26,167 @@ class UsuariosService:
         return self.db.fetch_all_dict("SELECT * FROM usuarios ORDER BY nombre")
 
     def obtener_usuarios_web(self):
-        """Devuelve la lista de usuarios con metadatos de licencia, vigencia, estado e iniciales para la vista web."""
+        """Devuelve la lista de usuarios con sus datos de credencial y fecha de registro."""
         usuarios = self.db.fetch_all_dict("""
             SELECT id, nombre, email, perfil, meta_ventas,
-                   COALESCE(tipo_licencia, 'Anual Pro') as tipo_licencia,
-                   DATE_FORMAT(vigencia_licencia, '%Y-%m-%d') as vigencia_iso,
-                   DATE_FORMAT(vigencia_licencia, '%d/%m/%Y') as vigencia_fmt,
-                   COALESCE(estado_acceso, 'Activa') as estado_acceso,
+                   COALESCE(puesto, '') as puesto,
+                   COALESCE(telefono, '') as telefono,
+                   COALESCE(telefono_empresa, '') as telefono_empresa,
+                   COALESCE(foto_archivo, '') as foto_archivo,
                    DATE_FORMAT(fecha_registro, '%d/%m/%Y') as fecha_registro_fmt
             FROM usuarios
             ORDER BY id DESC
         """)
 
         for u in usuarios:
-            partes = (u.get('nombre') or 'US').strip().split()
-            if len(partes) > 1:
-                u['iniciales'] = (partes[0][0] + partes[1][0]).upper()
-            else:
-                u['iniciales'] = (u.get('nombre') or 'US')[:2].upper()
-            u['codigo_licencia'] = f"LIC-2026-{u['id']:03d}"
-            u['vigencia_mostrar'] = u['vigencia_fmt'] or 'Sin vencimiento'
+            u['iniciales'] = _calcular_iniciales(u.get('nombre'))
+            u['codigo_credencial'] = f"CCIE-2026-{u['id']:03d}"
             u['meta_ventas'] = float(u.get('meta_ventas') or 0.0)
+            u['puesto_mostrar'] = u['puesto'] or PUESTO_POR_PERFIL.get(u.get('perfil'), 'Colaborador CCIE')
+            u['credencial_completa'] = bool(
+                u.get('nombre') and u.get('email') and u.get('puesto')
+                and u.get('telefono') and u.get('telefono_empresa') and u.get('foto_archivo')
+            )
 
         return usuarios
 
+    def obtener_credencial_por_id(self, usuario_id):
+        """Devuelve todos los campos formateados para la credencial digital, PNG, PDF y vCard."""
+        u = self.db.fetch_one_dict("""
+            SELECT id, nombre, email, perfil,
+                   COALESCE(puesto, '') as puesto,
+                   COALESCE(telefono, '') as telefono,
+                   COALESCE(telefono_empresa, '') as telefono_empresa,
+                   COALESCE(foto_archivo, '') as foto_archivo
+            FROM usuarios
+            WHERE id = ?
+        """, (usuario_id,))
+        if not u:
+            return None
+
+        perfil = (u.get('perfil') or 'asesor').lower()
+        return {
+            'id': u['id'],
+            'nombre': u['nombre'],
+            'iniciales': _calcular_iniciales(u['nombre']),
+            'email': u['email'],
+            'perfil': perfil,
+            'puesto': u['puesto'] or PUESTO_POR_PERFIL.get(perfil, 'Colaborador CCIE'),
+            'puesto_raw': u['puesto'],
+            'telefono': u['telefono'],
+            'telefono_empresa': u['telefono_empresa'],
+            'foto_archivo': u['foto_archivo'],
+            'empresa': 'CCIE',
+            'codigo_credencial': f"CCIE-2026-{u['id']:03d}",
+            'credencial_completa': bool(
+                u['nombre'] and u['email'] and u['puesto']
+                and u['telefono'] and u['telefono_empresa'] and u['foto_archivo']
+            )
+        }
+
     def obtener_vendedores(self):
         return self.db.fetch_all_dict(
-            "SELECT id, nombre FROM usuarios WHERE perfil IN ('asesor', 'directivo', 'administrador')"
+            "SELECT id, nombre, perfil FROM usuarios WHERE perfil IN ('asesor', 'directivo', 'administrador')"
         )
 
     def obtener_usuario_por_id(self, usuario_id):
         return self.db.fetch_one_dict("SELECT * FROM usuarios WHERE id = ?", (usuario_id,))
 
-    def crear_usuario(self, data):
+    def crear_usuario(self, data, exigir_credencial=False):
         nombre = (data.get('nombre') or '').strip()
         email = (data.get('email') or '').strip()
         contrasena = (data.get('contrasena') or '').strip()
         perfil = (data.get('perfil') or 'asesor').strip().lower()
-        tipo_licencia = (data.get('tipo_licencia') or 'Anual Pro').strip()
-        vigencia_licencia = (data.get('vigencia_licencia') or '').strip() or None
-        estado_acceso = (data.get('estado_acceso') or 'Activa').strip()
+
+        puesto = (data.get('puesto') or '').strip()
+        telefono = (data.get('telefono') or '').strip()
+        telefono_empresa = (data.get('telefono_empresa') or '').strip()
+        foto_archivo = (data.get('foto_archivo') or '').strip() or None
 
         if not nombre or not email or not contrasena:
-            raise ValueError("Todos los campos obligatorios deben completarse (nombre, correo y contraseña)")
+            raise ValueError("Nombre, correo y contraseña son obligatorios.")
+
+        if exigir_credencial:
+            faltantes = []
+            if not puesto:
+                faltantes.append("puesto")
+            if not telefono:
+                faltantes.append("número de teléfono")
+            if not telefono_empresa:
+                faltantes.append("teléfono de la empresa")
+            if not foto_archivo:
+                faltantes.append("foto de perfil")
+            if faltantes:
+                raise ValueError(
+                    "Para dar de alta un usuario debes completar todos los datos de su credencial: "
+                    + ", ".join(faltantes) + "."
+                )
 
         if not validar_email(email):
-            raise ValueError("Correo electrónico inválido")
+            raise ValueError("Correo electrónico inválido.")
 
         existente = self.db.fetch_one("SELECT id FROM usuarios WHERE email = ?", (email,))
         if existente:
-            raise ValueError("Ya existe un usuario registrado con ese correo electrónico")
+            raise ValueError("Ya existe un usuario registrado con ese correo electrónico.")
 
         self.db.execute_query("""
-            INSERT INTO usuarios (nombre, email, contrasena, perfil, tipo_licencia, vigencia_licencia, estado_acceso)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-        """, (nombre, email, contrasena, perfil, tipo_licencia, vigencia_licencia, estado_acceso))
+            INSERT INTO usuarios
+            (nombre, email, contrasena, perfil, puesto, telefono, telefono_empresa, foto_archivo)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            nombre, email, contrasena, perfil,
+            puesto or None, telefono or None, telefono_empresa or None, foto_archivo
+        ))
 
-    def actualizar_usuario(self, usuario_id, data):
+    def actualizar_usuario(self, usuario_id, data, exigir_credencial=False):
         nombre = (data.get('nombre') or '').strip()
         email = (data.get('email') or '').strip()
         contrasena = (data.get('contrasena') or '').strip()
         perfil = (data.get('perfil') or 'asesor').strip().lower()
-        tipo_licencia = (data.get('tipo_licencia') or 'Anual Pro').strip()
-        vigencia_licencia = (data.get('vigencia_licencia') or '').strip() or None
-        estado_acceso = (data.get('estado_acceso') or 'Activa').strip()
+
+        puesto = (data.get('puesto') or '').strip()
+        telefono = (data.get('telefono') or '').strip()
+        telefono_empresa = (data.get('telefono_empresa') or '').strip()
+        foto_nueva = (data.get('foto_archivo') or '').strip() or None
 
         if not nombre or not email:
-            raise ValueError("Nombre y correo son obligatorios")
+            raise ValueError("Nombre y correo son obligatorios.")
+
+        if exigir_credencial:
+            faltantes = []
+            if not puesto:
+                faltantes.append("puesto")
+            if not telefono:
+                faltantes.append("número de teléfono")
+            if not telefono_empresa:
+                faltantes.append("teléfono de la empresa")
+            if faltantes:
+                raise ValueError(
+                    "Debes completar los datos obligatorios de la credencial: " + ", ".join(faltantes) + "."
+                )
 
         if not validar_email(email):
-            raise ValueError("Correo electrónico inválido")
+            raise ValueError("Correo electrónico inválido.")
+
+        duplicado = self.db.fetch_one(
+            "SELECT id FROM usuarios WHERE email = ? AND id != ?",
+            (email, usuario_id)
+        )
+        if duplicado:
+            raise ValueError("Ya existe otro usuario registrado con ese correo electrónico.")
 
         query = """
             UPDATE usuarios
-            SET nombre=?, email=?, perfil=?, tipo_licencia=?, vigencia_licencia=?, estado_acceso=?
+            SET nombre=?, email=?, perfil=?, puesto=?, telefono=?, telefono_empresa=?
         """
-        params = [nombre, email, perfil, tipo_licencia, vigencia_licencia, estado_acceso]
+        params = [
+            nombre, email, perfil,
+            puesto or None, telefono or None, telefono_empresa or None
+        ]
+
+        if foto_nueva:
+            query += ", foto_archivo=?"
+            params.append(foto_nueva)
 
         if contrasena:
             query += ", contrasena=?"
@@ -98,18 +196,6 @@ class UsuariosService:
         params.append(usuario_id)
 
         self.db.execute_query(query, tuple(params))
-
-    def alternar_estado_acceso(self, usuario_id):
-        u = self.obtener_usuario_por_id(usuario_id)
-        if not u:
-            raise ValueError("Usuario no encontrado")
-        estado_actual = u.get('estado_acceso') or 'Activa'
-        nuevo_estado = 'Suspendida' if estado_actual == 'Activa' else 'Activa'
-        self.db.execute_query(
-            "UPDATE usuarios SET estado_acceso = ? WHERE id = ?",
-            (nuevo_estado, usuario_id)
-        )
-        return nuevo_estado
 
     def eliminar_usuario(self, usuario_id):
         self.db.execute_query("DELETE FROM usuarios WHERE id = ?", (usuario_id,))

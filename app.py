@@ -1,6 +1,6 @@
 import os
 from datetime import datetime
-from flask import Flask, render_template, request, redirect, url_for, session, flash
+from flask import Flask, render_template, request, redirect, url_for, session, flash, abort
 from werkzeug.utils import secure_filename
 
 from config import (
@@ -25,10 +25,26 @@ app = Flask(__name__)
 # Clave secreta necesaria en Flask para proteger la sesión del usuario y poder mostrar mensajes flash
 app.secret_key = "clave_secreta_crm"
 
-# Carpeta donde se guardan las imágenes de banners de los cursos
+# Carpetas donde se guardan las imágenes subidas (banners de cursos y fotos de credenciales)
 CARPETA_BANNERS = os.path.join(app.root_path, "static", "uploads", "banners")
+CARPETA_FOTOS = os.path.join(app.root_path, "static", "uploads", "fotos")
 os.makedirs(CARPETA_BANNERS, exist_ok=True)
+os.makedirs(CARPETA_FOTOS, exist_ok=True)
 EXTENSIONES_IMAGEN = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
+EXTENSIONES_FOTO = {".png", ".jpg", ".jpeg", ".webp"}
+
+
+def _guardar_foto_usuario(archivo):
+    """Valida y guarda la foto de perfil/credencial de un usuario en static/uploads/fotos/."""
+    if not archivo or not archivo.filename:
+        return None
+    nombre_seguro = secure_filename(archivo.filename)
+    ext = os.path.splitext(nombre_seguro)[1].lower()
+    if ext not in EXTENSIONES_FOTO:
+        raise ValueError("La foto de credencial debe ser una imagen PNG, JPG, JPEG o WEBP.")
+    nombre_final = f"foto_{datetime.now().strftime('%Y%m%d%H%M%S%f')}_{nombre_seguro}"
+    archivo.save(os.path.join(CARPETA_FOTOS, nombre_final))
+    return nombre_final
 
 # Inicializamos la conexión a MySQL y los servicios donde tenemos todas las consultas SQL
 db = DatabaseManager()
@@ -68,6 +84,20 @@ def inicio():
         return redirect(url_for("login"))
 
     datos_inicio = dashboard_service.obtener_datos_inicio_web(session["user"])
+    u_ref = datos_inicio.get("usuario")
+    if u_ref:
+        session["user"] = {
+            "id": u_ref["id"],
+            "nombre": u_ref["nombre"],
+            "email": u_ref["email"],
+            "perfil": u_ref["perfil"],
+            "puesto": u_ref.get("puesto_raw", ""),
+            "telefono": u_ref.get("telefono", ""),
+            "telefono_empresa": u_ref.get("telefono_empresa", ""),
+            "foto_archivo": u_ref.get("foto_archivo", "")
+        }
+        session.modified = True
+
     return render_template(
         "inicio.html",
         user=session["user"],
@@ -422,7 +452,7 @@ def eliminar_curso(curso_id):
     return redirect(url_for("cursos"))
 
 
-# ==================== SECCIÓN DE USUARIOS, ACCESOS Y LICENCIAS (SOLO ADMIN) ====================
+# ==================== SECCIÓN DE USUARIOS Y CREDENCIALES (SOLO ADMIN) ====================
 @app.route("/usuarios")
 @app.route("/accesos")
 def usuarios():
@@ -433,14 +463,12 @@ def usuarios():
         return redirect(url_for("inicio"))
 
     lista_usuarios = usuarios_service.obtener_usuarios_web()
-    activos = sum(1 for u in lista_usuarios if u.get("estado_acceso") == "Activa")
 
     return render_template(
         "accesos.html",
         user=session["user"],
         usuarios=lista_usuarios,
-        total_usuarios=len(lista_usuarios),
-        activos_count=activos
+        total_usuarios=len(lista_usuarios)
     )
 
 
@@ -451,25 +479,47 @@ def guardar_usuario():
 
     try:
         usuario_id = request.form.get("usuario_id", "").strip()
+        foto_archivo = _guardar_foto_usuario(request.files.get("foto"))
+
         data = {
             "nombre": request.form.get("nombre", "").strip(),
             "email": request.form.get("email", "").strip(),
             "contrasena": request.form.get("contrasena", "").strip(),
             "perfil": request.form.get("perfil", "asesor"),
-            "tipo_licencia": request.form.get("tipo_licencia", "Anual Pro"),
-            "vigencia_licencia": request.form.get("vigencia_licencia", "").strip(),
-            "estado_acceso": request.form.get("estado_acceso", "Activa")
+            "puesto": request.form.get("puesto", "").strip(),
+            "telefono": request.form.get("telefono", "").strip(),
+            "telefono_empresa": request.form.get("telefono_empresa", "").strip(),
+            "foto_archivo": foto_archivo
         }
 
         if usuario_id:
-            if int(usuario_id) == session["user"]["id"]:
-                flash("Por seguridad no puedes editar tu propia cuenta activa desde aquí.", "danger")
-                return redirect(url_for("usuarios"))
-            usuarios_service.actualizar_usuario(int(usuario_id), data)
-            flash("Usuario y licencia actualizados correctamente.", "success")
+            uid = int(usuario_id)
+            es_propia_cuenta = (uid == session["user"]["id"])
+            if es_propia_cuenta:
+                # Permitimos al admin actualizar su propia credencial sin degradar su rol
+                data["perfil"] = session["user"]["perfil"]
+
+            usuarios_service.actualizar_usuario(uid, data, exigir_credencial=True)
+
+            if es_propia_cuenta:
+                cred = usuarios_service.obtener_credencial_por_id(uid)
+                if cred:
+                    session["user"] = {
+                        "id": cred["id"],
+                        "nombre": cred["nombre"],
+                        "email": cred["email"],
+                        "perfil": cred["perfil"],
+                        "puesto": cred["puesto_raw"],
+                        "telefono": cred["telefono"],
+                        "telefono_empresa": cred["telefono_empresa"],
+                        "foto_archivo": cred["foto_archivo"]
+                    }
+                    session.modified = True
+
+            flash("Datos del usuario y su credencial actualizados correctamente.", "success")
         else:
-            usuarios_service.crear_usuario(data)
-            flash("Nuevo usuario y acceso registrados correctamente.", "success")
+            usuarios_service.crear_usuario(data, exigir_credencial=True)
+            flash("Nuevo usuario y credencial registrados correctamente.", "success")
     except ValueError as ve:
         flash(str(ve), "danger")
     except Exception as e:
@@ -478,25 +528,23 @@ def guardar_usuario():
     return redirect(url_for("usuarios"))
 
 
-@app.route("/usuarios/estado/<int:usuario_id>", methods=["POST"])
-def alternar_estado_usuario(usuario_id):
-    if "user" not in session or session["user"]["perfil"] != "administrador":
-        return redirect(url_for("login"))
+# ==================== CREDENCIAL DIGITAL COMPARTIBLE (VISTA WEB / PDF) ====================
+@app.route("/credencial/<int:usuario_id>")
+def ver_credencial(usuario_id):
+    credencial = usuarios_service.obtener_credencial_por_id(usuario_id)
+    if not credencial:
+        abort(404)
 
-    if usuario_id == session["user"]["id"]:
-        flash("No puedes suspender tu propia cuenta de Administrador.", "danger")
-        return redirect(url_for("usuarios"))
+    url_publica = url_for("ver_credencial", usuario_id=usuario_id, _external=True)
+    auto_print = request.args.get("print") == "1"
 
-    try:
-        nuevo_estado = usuarios_service.alternar_estado_acceso(usuario_id)
-        if nuevo_estado == "Activa":
-            flash("Acceso reactivado correctamente.", "success")
-        else:
-            flash("Acceso revocado/suspendido correctamente.", "danger")
-    except Exception as e:
-        flash(f"Error al cambiar estado del acceso: {e}", "danger")
-
-    return redirect(url_for("usuarios"))
+    return render_template(
+        "credencial.html",
+        cred=credencial,
+        url_publica=url_publica,
+        auto_print=auto_print,
+        esta_logueado=("user" in session)
+    )
 
 
 @app.route("/usuarios/eliminar/<int:usuario_id>", methods=["POST"])

@@ -1,5 +1,5 @@
 /* =========================================
-   ESTILOS DE USUARIOS, ACCESOS Y LICENCIAS (Integrado a base.html y paleta CCIE)
+   ESTILOS DE USUARIOS Y CREDENCIALES (Integrado a base.html y paleta CCIE)
    ========================================= */
 .crm-breadcrumb {
   display: flex;
@@ -24,6 +24,13 @@
   margin-bottom: 18px;
 }
 
+.page-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
 .page-title {
   display: flex;
   align-items: center;
@@ -41,13 +48,32 @@
   margin: 0;
 }
 
-.license-summary-pill {
+.users-summary-pill {
   background-color: var(--verde-claro);
   color: var(--verde-oscuro);
   font-size: 0.84rem;
   font-weight: 700;
   padding: 7px 16px;
   border-radius: 999px;
+}
+
+.btn-add-user {
+  background-color: var(--verde-principal);
+  color: var(--blanco);
+  border: none;
+  border-radius: 10px;
+  padding: 8px 16px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.btn-add-user:hover {
+  background-color: var(--verde-oscuro);
 }
 
 .crm-card {
@@ -59,12 +85,16 @@
   width: 100%;
 }
 
-/* Cuadrícula principal (Formulario izquierda + Tabla derecha) */
+/* Cuadrícula dinámica: por defecto 1 columna (solo tabla); al abrir panel se divide en 2 */
 .admin-grid {
   display: grid;
-  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.48fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   align-items: start;
+}
+
+.admin-grid.panel-abierto {
+  grid-template-columns: minmax(340px, 0.92fr) minmax(0, 1.48fr);
 }
 
 .crm-card-header {
@@ -101,13 +131,26 @@
   flex-shrink: 0;
 }
 
-.badge-green {
-  background-color: var(--verde-claro);
-  color: var(--verde-oscuro);
-  font-size: 0.76rem;
-  font-weight: 700;
-  padding: 4px 12px;
-  border-radius: 999px;
+.btn-close-panel {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--gris-bordes);
+  background-color: var(--gris-fondo);
+  color: var(--gris-secundario);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.btn-close-panel:hover {
+  background-color: var(--rojo-pastel);
+  border-color: rgba(220, 38, 38, 0.35);
+  color: var(--rojo);
 }
 
 .counter-tag {
@@ -197,6 +240,60 @@
 
 .btn-primary-green:hover {
   background-color: var(--verde-oscuro);
+}
+
+/* Bloque de datos de credencial */
+.credencial-section-box {
+  background-color: #F7FBF7;
+  border: 1px solid var(--verde-claro);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.credencial-section-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--verde-oscuro);
+  text-transform: uppercase;
+  letter-spacing: 0.35px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.foto-upload-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.foto-preview-circle {
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background-color: var(--verde-pastel);
+  border: 2px dashed var(--verde-salvia);
+  color: var(--verde-principal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.35rem;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.foto-preview-circle img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.foto-help-text {
+  font-size: 0.73rem;
+  color: var(--gris-secundario);
 }
 
 /* Tabla y barra de filtros */
@@ -289,6 +386,10 @@
 }
 
 .access-table tbody tr:hover {
+  background-color: #F7FBF7;
+}
+
+.access-table tbody tr.fila-editando {
   background-color: var(--verde-pastel);
 }
 
@@ -303,30 +404,56 @@
 }
 
 .avatar-sm {
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
   background-color: var(--verde-salvia);
   color: var(--blanco);
   font-weight: 700;
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  overflow: hidden;
+}
+
+.avatar-sm img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .sub-text {
   display: block;
-  font-size: 0.76rem;
+  font-size: 0.77rem;
   color: var(--gris-secundario);
 }
 
-.license-code {
-  display: block;
-  font-weight: 700;
-  font-size: 0.82rem;
-  color: var(--negro-suave);
+.badge-cred-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: var(--verde-pastel);
+  color: var(--verde-principal);
+  margin-top: 3px;
+}
+
+.badge-cred-pend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: #FEF3C7;
+  color: #B45309;
+  margin-top: 3px;
 }
 
 /* Chips de rol */
@@ -334,7 +461,7 @@
   display: inline-block;
   font-size: 0.75rem;
   font-weight: 700;
-  padding: 3px 11px;
+  padding: 4px 12px;
   border-radius: 999px;
   white-space: nowrap;
 }
@@ -354,43 +481,45 @@
   color: #8a6500;
 }
 
-.status-pill {
-  display: inline-block;
-  font-size: 0.75rem;
-  font-weight: 700;
-  padding: 3px 11px;
-  border-radius: 999px;
-}
-
-.active-status {
-  background-color: var(--verde-claro);
-  color: var(--verde-oscuro);
-}
-
-.paused-status {
-  background-color: var(--rojo-pastel);
-  color: var(--rojo);
-}
-
 .col-right {
   text-align: right;
   white-space: nowrap;
 }
 
-.btn-toggle-status {
+.btn-action-row {
   background-color: var(--blanco);
   color: var(--negro-suave);
   border: 1px solid var(--gris-bordes);
   border-radius: 8px;
   padding: 5px 10px;
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
 }
 
-.btn-toggle-status:hover {
+.btn-action-row:hover {
   border-color: var(--verde-principal);
   background-color: var(--verde-pastel);
+}
+
+.btn-cred-mini {
+  background-color: var(--verde-pastel);
+  color: var(--verde-oscuro);
+  border: 1px solid var(--verde-claro);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.btn-cred-mini:hover {
+  background-color: var(--verde-principal);
+  border-color: var(--verde-principal);
+  color: var(--blanco);
 }
 
 .btn-delete-user {
@@ -399,7 +528,7 @@
   border: 1px solid rgba(220, 38, 38, 0.3);
   border-radius: 8px;
   padding: 5px 8px;
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -410,7 +539,7 @@
 }
 
 @media (max-width: 1120px) {
-  .admin-grid {
+  .admin-grid.panel-abierto {
     grid-template-columns: 1fr;
   }
 }

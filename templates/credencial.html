@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Credencial Corporativa - {{ cred.nombre }} | CCIE</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/credencial.css') }}">
+</head>
+<body data-auto-print="{% if auto_print %}1{% else %}0{% endif %}">
+
+{% set foto_url = url_for('static', filename='uploads/fotos/' ~ cred.foto_archivo) if cred.foto_archivo else '' %}
+
+<div class="cred-page-wrapper">
+
+    <!-- BARRA DE ACCIONES PARA COMPARTIR / EXPORTAR (SE OCULTA AL GUARDAR PDF) -->
+    <div class="cred-toolbar no-print">
+        <div>
+            {% if esta_logueado %}
+            <a href="/inicio" class="btn-tool">
+                <i class="bi bi-arrow-left"></i>
+                <span>Volver al CRM</span>
+            </a>
+            {% endif %}
+        </div>
+
+        <div class="cred-toolbar-group">
+            <button type="button" class="btn-tool btn-tool-primary" id="btnCredPng">
+                <i class="bi bi-image"></i>
+                <span>Descargar PNG</span>
+            </button>
+
+            <button type="button" class="btn-tool" id="btnCredPdf">
+                <i class="bi bi-file-earmark-pdf"></i>
+                <span>Guardar PDF / Imprimir</span>
+            </button>
+
+            <button type="button" class="btn-tool" id="btnCredWa">
+                <i class="bi bi-whatsapp"></i>
+                <span>WhatsApp</span>
+            </button>
+
+            <button type="button" class="btn-tool" id="btnCredCopiarLink">
+                <i class="bi bi-link-45deg"></i>
+                <span id="lblCredCopiarLink">Copiar enlace</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- CREDENCIAL CORPORATIVA CCIE -->
+    <main class="cred-badge-shell">
+        <!-- Columna izquierda corporativa con logo, foto y folio -->
+        <section class="cred-panel-left">
+            <div class="cred-brand-row">
+                <svg width="36" height="36" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <polygon points="24,3 44,14.5 24,26 4,14.5" fill="#18A066"/>
+                    <polygon points="4,14.5 24,26 24,45 4,33.5" fill="#0B6148"/>
+                    <polygon points="24,26 44,37.5 24,45" fill="#23B876"/>
+                </svg>
+                <div>
+                    <div class="cred-brand-title">CRM CCIE</div>
+                    <div class="cred-brand-sub">CRM Inmobiliario</div>
+                </div>
+            </div>
+
+            <div class="cred-photo-ring">
+                <div class="cred-photo-frame">
+                    {% if foto_url %}
+                    <img src="{{ foto_url }}" alt="{{ cred.nombre }}">
+                    {% else %}
+                    {{ cred.iniciales }}
+                    {% endif %}
+                </div>
+            </div>
+
+            <span class="cred-folio-pill">{{ cred.codigo_credencial }}</span>
+            <span class="cred-verified-label">Credencial Corporativa</span>
+        </section>
+
+        <!-- Columna derecha con datos de la credencial -->
+        <section class="cred-panel-right">
+            <div class="cred-right-body">
+                <span class="cred-eyebrow">CCIE</span>
+                <h1 class="cred-fullname">{{ cred.nombre }}</h1>
+                <span class="cred-puesto-pill">{{ cred.puesto }}</span>
+
+                <div class="cred-divider"></div>
+
+                <ul class="cred-info-list">
+                    <li>
+                        <div class="cred-info-icon"><i class="bi bi-telephone"></i></div>
+                        <div>
+                            <span class="cred-info-label">Número directo</span>
+                            <span class="cred-info-value">
+                                {% if cred.telefono %}
+                                <a href="tel:{{ cred.telefono }}" class="cred-info-link">{{ cred.telefono }}</a>
+                                {% else %}
+                                No registrado
+                                {% endif %}
+                            </span>
+                        </div>
+                    </li>
+
+                    <li>
+                        <div class="cred-info-icon"><i class="bi bi-building"></i></div>
+                        <div>
+                            <span class="cred-info-label">Teléfono de la empresa</span>
+                            <span class="cred-info-value">
+                                {% if cred.telefono_empresa %}
+                                <a href="tel:{{ cred.telefono_empresa }}" class="cred-info-link">{{ cred.telefono_empresa }}</a>
+                                {% else %}
+                                No registrado
+                                {% endif %}
+                            </span>
+                        </div>
+                    </li>
+
+                    <li>
+                        <div class="cred-info-icon"><i class="bi bi-envelope"></i></div>
+                        <div>
+                            <span class="cred-info-label">Correo electrónico</span>
+                            <span class="cred-info-value">
+                                <a href="mailto:{{ cred.email }}" class="cred-info-link">{{ cred.email }}</a>
+                            </span>
+                        </div>
+                    </li>
+                </ul>
+
+                <!-- Botones interactivos de contacto para clientes/prospectos -->
+                <div class="cred-quick-contact no-print">
+                    {% if cred.telefono %}
+                    <a href="tel:{{ cred.telefono }}" class="cred-quick-pill">
+                        <i class="bi bi-telephone-fill"></i> Llamar
+                    </a>
+                    <a href="#" target="_blank" rel="noopener" class="cred-quick-pill" id="btnClienteWa">
+                        <i class="bi bi-whatsapp"></i> WhatsApp
+                    </a>
+                    {% endif %}
+                    <a href="mailto:{{ cred.email }}" class="cred-quick-pill">
+                        <i class="bi bi-envelope-fill"></i> Correo
+                    </a>
+                </div>
+            </div>
+
+            <div class="cred-footer-strip">
+                <span>Credencial</span>
+                <span>CRM Inmobiliario CCIE</span>
+            </div>
+        </section>
+    </main>
+
+    <!-- Sección de Tips de uso (oculta al imprimir/guardar PDF) -->
+    <div class="cred-tips-box no-print">
+        <p class="cred-tips-title">Tips:</p>
+        <ul class="cred-tips-list">
+            <li><strong>PNG:</strong> ideal para enviarla como imagen directa por WhatsApp o redes sociales con vista previa inmediata.</li>
+            <li><strong>PDF:</strong> recomendable para adjuntar en correos formales, cotizaciones, presentaciones o imprimirla (los teléfonos y correo quedan clicables).</li>
+            <li><strong>WhatsApp / Enlace:</strong> práctico para enviar tus datos en texto o compartir tu tarjeta web interactiva cuando el CRM esté publicado en internet.</li>
+        </ul>
+    </div>
+
+</div>
+
+<!-- Datos JSON seguros para el generador PNG y WhatsApp -->
+<script type="application/json" id="datosCredencialPagina">{{ {
+    'id': cred.id,
+    'nombre': cred.nombre,
+    'iniciales': cred.iniciales,
+    'puesto': cred.puesto,
+    'telefono': cred.telefono,
+    'telefonoEmpresa': cred.telefono_empresa,
+    'email': cred.email,
+    'codigo': cred.codigo_credencial,
+    'fotoUrl': foto_url,
+    'urlPublica': url_publica
+} | tojson }}</script>
+
+<script src="{{ url_for('static', filename='js/credencial_canvas.js') }}"></script>
+<script>
+    (function () {
+        const datos = JSON.parse(document.getElementById('datosCredencialPagina').textContent || '{}');
+
+        // Configurar enlace directo a WhatsApp del asesor en el botón del cliente
+        const btnClienteWa = document.getElementById('btnClienteWa');
+        if (btnClienteWa && datos.telefono) {
+            const digitos = String(datos.telefono).replace(/[^\d]/g, '');
+            const numWa = digitos.length === 10 ? ('52' + digitos) : digitos;
+            btnClienteWa.href = 'https://wa.me/' + numWa;
+        }
+
+        document.getElementById('btnCredPng').addEventListener('click', function () {
+            window.CredencialCCIE.descargarPNG(datos);
+        });
+
+        document.getElementById('btnCredPdf').addEventListener('click', function () {
+            window.print();
+        });
+
+        document.getElementById('btnCredWa').addEventListener('click', function () {
+            window.CredencialCCIE.abrirWhatsApp(datos);
+        });
+
+        document.getElementById('btnCredCopiarLink').addEventListener('click', function () {
+            const url = datos.urlPublica || window.location.href;
+            navigator.clipboard.writeText(url).then(function () {
+                const lbl = document.getElementById('lblCredCopiarLink');
+                lbl.textContent = '¡Enlace copiado!';
+                setTimeout(function () { lbl.textContent = 'Copiar enlace'; }, 2000);
+            });
+        });
+
+        // Si se abrió con ?print=1 (desde Guardar/Imprimir PDF), abre el diálogo automáticamente
+        if (document.body.dataset.autoPrint === '1') {
+            window.addEventListener('load', function () {
+                setTimeout(function () { window.print(); }, 350);
+            });
+        }
+    })();
+</script>
+</body>
+</html>

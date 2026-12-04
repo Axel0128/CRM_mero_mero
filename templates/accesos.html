@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Accesos y Usuarios - CRM CCIE{% endblock %}
+{% block title %}Usuarios - CRM CCIE{% endblock %}
 
 {% block extra_head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/accesos.css') }}">
@@ -7,19 +7,25 @@
 
 {% block content %}
 <div class="crm-breadcrumb">
-    <a href="/panel" class="text-decoration-none text-reset"><i class="bi bi-house-door"></i></a>
+    <a href="/inicio" class="text-decoration-none text-reset"><i class="bi bi-house-door"></i></a>
     <span>&gt;</span>
     <span>Administración</span>
     <span>&gt;</span>
-    <span class="current">Accesos y licencias</span>
+    <span class="current">Usuarios y credenciales</span>
 </div>
 
 <div class="page-header-row">
     <div class="page-title">
-        <i class="bi bi-shield-lock"></i>
-        <h2>Administración de accesos y licencias</h2>
+        <i class="bi bi-people-fill"></i>
+        <h2>Administración de usuarios y credenciales</h2>
     </div>
-    <span class="license-summary-pill">{{ activos_count }} activo(s) de {{ total_usuarios }} usuario(s)</span>
+    <div class="page-header-actions">
+        <span class="users-summary-pill">{{ total_usuarios }} usuario(s) registrados</span>
+        <button type="button" class="btn-add-user" id="btn-anadir-usuario">
+            <i class="bi bi-person-plus-fill"></i>
+            <span>Añadir usuario</span>
+        </button>
+    </div>
 </div>
 
 <!-- Alertas flash -->
@@ -34,113 +40,141 @@
     {% endif %}
 {% endwith %}
 
-<!-- CUADRÍCULA PRINCIPAL: FORMULARIO DE ALTA/EDICIÓN + TABLA CON FILTROS -->
-<div class="admin-grid">
+<!-- CUADRÍCULA DINÁMICA: POR DEFECTO SOLO TABLA; SE DESPLIEGA EL PANEL AL DAR EN AÑADIR O EDITAR -->
+<div class="admin-grid" id="usuarios-grid">
 
-    <!-- Columna izquierda: Otorgar nuevo acceso o editar usuario existente -->
-    <article class="crm-card">
+    <!-- Panel desplegable: Alta o edición de usuario + Credencial corporativa (oculto por defecto) -->
+    <article class="crm-card d-none" id="panel-form-usuario">
         <div class="crm-card-header">
             <div class="card-title-group">
-                <span class="icon-circle"><i class="bi bi-person-plus"></i></span>
-                <h3 id="titulo-form-usuario">Otorgar nuevo acceso</h3>
+                <span class="icon-circle"><i class="bi bi-person-badge"></i></span>
+                <h3 id="titulo-form-usuario">Añadir usuario</h3>
             </div>
-            <button type="button" id="btn-cancelar-edicion" class="btn btn-sm btn-light border" hidden onclick="resetFormUsuario()">
-                Cancelar edición
+            <button type="button" id="btn-cerrar-panel" class="btn-close-panel" title="Cerrar panel" aria-label="Cerrar panel">
+                <i class="bi bi-x-lg"></i>
             </button>
         </div>
 
-        <form class="access-form" id="form-usuario" method="POST" action="/usuarios/guardar">
+        <form class="access-form" id="form-usuario" method="POST" action="/usuarios/guardar" enctype="multipart/form-data">
             <input type="hidden" name="usuario_id" id="usuario-edit-id" value="">
 
-            <div class="crm-form-group">
-                <label for="usuario-nombre">Nombre completo *</label>
-                <input type="text" name="nombre" id="usuario-nombre" placeholder="Ej. Valeria Mendoza Ortiz" required>
-            </div>
+            <!-- BLOQUE 1: DATOS OBLIGATORIOS DE LA CREDENCIAL -->
+            <div class="credencial-section-box">
+                <div class="credencial-section-title">
+                    <i class="bi bi-person-vcard"></i>
+                    <span>Datos de la credencial (obligatorios)</span>
+                </div>
 
-            <div class="crm-form-group">
-                <label for="usuario-correo">Correo institucional *</label>
-                <input type="email" name="email" id="usuario-correo" placeholder="valeria.mendoza@ccie.com" required>
-            </div>
+                <!-- Foto de perfil con vista previa -->
+                <div class="foto-upload-row">
+                    <div class="foto-preview-circle" id="foto-preview-box">
+                        <i class="bi bi-camera" id="foto-preview-icon"></i>
+                        <img src="" alt="Vista previa" id="foto-preview-img" class="d-none">
+                    </div>
+                    <div class="crm-form-group flex-grow-1">
+                        <label for="usuario-foto" id="label-foto">Foto para credencial *</label>
+                        <input type="file"
+                               name="foto"
+                               id="usuario-foto"
+                               accept=".png,.jpg,.jpeg,.webp"
+                               required>
+                        <span class="foto-help-text" id="foto-help-text">
+                            Formatos: JPG, PNG o WEBP. Obligatoria al dar de alta.
+                        </span>
+                    </div>
+                </div>
 
-            <div class="crm-form-group">
-                <label for="usuario-contrasena" id="label-contrasena">Contraseña de acceso *</label>
-                <div class="position-relative">
-                    <input type="password" name="contrasena" id="usuario-contrasena" class="w-100 pe-5" placeholder="••••••••" required>
-                    <button type="button" class="btn btn-link position-absolute top-50 end-0 translate-middle-y text-secondary pe-2"
-                            onclick="togglePassUsuario()" title="Mostrar / ocultar contraseña">
-                        <i class="bi bi-eye" id="icono-ojito-usuario"></i>
-                    </button>
+                <div class="crm-form-group">
+                    <label for="usuario-nombre">Nombre completo *</label>
+                    <input type="text" name="nombre" id="usuario-nombre" placeholder="Ej. Valeria Mendoza Ortiz" required>
+                </div>
+
+                <div class="crm-form-group">
+                    <label for="usuario-puesto">Puesto / Cargo *</label>
+                    <input type="text" name="puesto" id="usuario-puesto" placeholder="Ej. Asesor Inmobiliario / Director Comercial" required>
+                </div>
+
+                <div class="form-row-2">
+                    <div class="crm-form-group">
+                        <label for="usuario-telefono">Número directo / Celular *</label>
+                        <input type="text" name="telefono" id="usuario-telefono" placeholder="Ej. +52 55 4087 5623" required>
+                    </div>
+
+                    <div class="crm-form-group">
+                        <label for="usuario-tel-empresa">Teléfono de la empresa *</label>
+                        <input type="text" name="telefono_empresa" id="usuario-tel-empresa" placeholder="Ej. +52 55 5566 0000" required>
+                    </div>
+                </div>
+
+                <div class="crm-form-group">
+                    <label for="usuario-correo">Correo institucional *</label>
+                    <input type="email" name="email" id="usuario-correo" placeholder="valeria.mendoza@ccie.com" required>
                 </div>
             </div>
 
+            <!-- BLOQUE 2: CREDENCIALES DE ACCESO AL CRM -->
             <div class="form-row-2">
                 <div class="crm-form-group">
-                    <label for="usuario-rol">Rol / Perfil de acceso *</label>
+                    <label for="usuario-contrasena" id="label-contrasena">Contraseña de acceso *</label>
+                    <div class="position-relative">
+                        <input type="password" name="contrasena" id="usuario-contrasena" class="w-100 pe-5" placeholder="••••••••" required>
+                        <button type="button"
+                                class="btn btn-link position-absolute top-50 end-0 translate-middle-y text-secondary pe-2"
+                                id="btn-toggle-pass"
+                                title="Mostrar / ocultar contraseña">
+                            <i class="bi bi-eye" id="icono-ojito-usuario"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="crm-form-group">
+                    <label for="usuario-rol">Rol / Perfil *</label>
                     <select name="perfil" id="usuario-rol" required>
                         <option value="asesor" selected>Asesor</option>
                         <option value="directivo">Directivo</option>
                         <option value="administrador">Administrador</option>
                     </select>
                 </div>
-
-                <div class="crm-form-group">
-                    <label for="licencia-tipo">Tipo de licencia *</label>
-                    <select name="tipo_licencia" id="licencia-tipo" required>
-                        <option value="Anual Pro" selected>Anual Pro</option>
-                        <option value="Mensual Estándar">Mensual Estándar</option>
-                        <option value="Corporativa">Corporativa</option>
-                    </select>
-                </div>
             </div>
 
-            <div class="form-row-2">
-                <div class="crm-form-group">
-                    <label for="licencia-vencimiento">Vigencia hasta</label>
-                    <input type="date" name="vigencia_licencia" id="licencia-vencimiento" value="2027-12-31">
-                </div>
-
-                <div class="crm-form-group">
-                    <label for="acceso-estado">Estado de licencia</label>
-                    <select name="estado_acceso" id="acceso-estado">
-                        <option value="Activa" selected>Activa</option>
-                        <option value="Suspendida">Suspendida</option>
-                    </select>
-                </div>
+            <div id="aviso-propia-cuenta" class="alert alert-light border py-2 px-3 small mb-0 d-none">
+                <i class="bi bi-shield-check text-success me-1"></i>
+                Estás editando tu propia cuenta de Administrador. Tu rol se mantiene protegido.
             </div>
 
             <div class="permissions-preview">
                 <span class="perm-title">Permisos incluidos según rol en el CRM</span>
                 <ul class="perm-list">
-                    <li><strong>Asesor:</strong> Gestiona sus propios prospectos, seguimientos, clientes y ventas.</li>
+                    <li><strong>Asesor:</strong> Gestiona sus prospectos, seguimientos, clientes y ventas.</li>
                     <li><strong>Directivo:</strong> Acceso a prospectos, clientes, ventas, clasificaciones y dashboard global.</li>
-                    <li><strong>Administrador:</strong> Control total, cursos, metas, usuarios/accesos y auditoría de papelera.</li>
+                    <li><strong>Administrador:</strong> Control total, cursos, metas, usuarios/credenciales y papelera.</li>
                 </ul>
             </div>
 
             <button type="submit" id="btn-guardar-usuario" class="btn-primary-green w-100 mt-1">
-                Asignar licencia y acceso
+                Registrar usuario y credencial
             </button>
         </form>
     </article>
 
-    <!-- Columna derecha: Tabla real de usuarios con filtros por rol -->
+    <!-- Tabla principal de usuarios (ocupa 100% del ancho cuando el panel está cerrado) -->
     <article class="crm-card table-card">
         <div class="table-top-bar">
             <div class="card-title-group">
-                <span class="icon-circle"><i class="bi bi-check-lg"></i></span>
-                <h3>Usuarios y licencias otorgadas</h3>
+                <span class="icon-circle"><i class="bi bi-people"></i></span>
+                <h3>Usuarios registrados</h3>
             </div>
-            <span class="counter-tag" id="total-accesos-tag">{{ total_usuarios }} registros visibles</span>
+            <span class="counter-tag" id="total-accesos-tag">{{ total_usuarios }} registro(s) visible(s)</span>
         </div>
 
         <!-- Barra de filtros por rol -->
         <div class="filter-bar" role="group">
             <span class="filter-label">Filtrar por rol:</span>
             <div class="filter-pills">
-                <button type="button" class="filter-btn active" onclick="filtrarPorRol('Todos', this)">Todos</button>
-                <button type="button" class="filter-btn" onclick="filtrarPorRol('administrador', this)">Administrador</button>
-                <button type="button" class="filter-btn" onclick="filtrarPorRol('directivo', this)">Directivo</button>
-                <button type="button" class="filter-btn" onclick="filtrarPorRol('asesor', this)">Asesor</button>
+                <button type="button" class="filter-btn active" data-filtro-rol="Todos">Todos</button>
+                <button type="button" class="filter-btn" data-filtro-rol="administrador">Administrador</button>
+                <button type="button" class="filter-btn" data-filtro-rol="directivo">Directivo</button>
+                <button type="button" class="filter-btn" data-filtro-rol="asesor">Asesor</button>
             </div>
         </div>
 
@@ -148,11 +182,9 @@
             <table class="access-table">
                 <thead>
                     <tr>
-                        <th>Usuario</th>
+                        <th>Usuario / Credencial</th>
                         <th>Rol</th>
-                        <th>Licencia</th>
-                        <th>Vigencia</th>
-                        <th>Estado</th>
+                        <th>Contacto</th>
                         <th class="col-right">Acciones</th>
                     </tr>
                 </thead>
@@ -163,15 +195,28 @@
                         data-nombre="{{ u.nombre }}"
                         data-email="{{ u.email }}"
                         data-perfil="{{ u.perfil }}"
-                        data-licencia="{{ u.tipo_licencia }}"
-                        data-vigencia="{{ u.vigencia_iso or '' }}"
-                        data-estado="{{ u.estado_acceso }}">
+                        data-puesto="{{ u.puesto }}"
+                        data-telefono="{{ u.telefono }}"
+                        data-tel-empresa="{{ u.telefono_empresa }}"
+                        data-foto-url="{% if u.foto_archivo %}{{ url_for('static', filename='uploads/fotos/' ~ u.foto_archivo) }}{% endif %}"
+                        data-propia="{% if u.id == user.id %}1{% else %}0{% endif %}">
                         <td>
                             <div class="user-cell">
-                                <span class="avatar-sm">{{ u.iniciales }}</span>
+                                <span class="avatar-sm">
+                                    {% if u.foto_archivo %}
+                                    <img src="{{ url_for('static', filename='uploads/fotos/' ~ u.foto_archivo) }}" alt="{{ u.nombre }}">
+                                    {% else %}
+                                    {{ u.iniciales }}
+                                    {% endif %}
+                                </span>
                                 <div>
                                     <strong>{{ u.nombre }}</strong>
-                                    <span class="sub-text">{{ u.email }}</span>
+                                    <span class="sub-text">{{ u.puesto_mostrar }}</span>
+                                    {% if u.credencial_completa %}
+                                    <span class="badge-cred-ok"><i class="bi bi-patch-check-fill"></i> Credencial lista</span>
+                                    {% else %}
+                                    <span class="badge-cred-pend"><i class="bi bi-exclamation-circle"></i> Completar credencial</span>
+                                    {% endif %}
                                 </div>
                             </div>
                         </td>
@@ -179,43 +224,39 @@
                             <span class="role-chip role-{{ u.perfil }} text-capitalize">{{ u.perfil }}</span>
                         </td>
                         <td>
-                            <span class="license-code">{{ u.codigo_licencia }}</span>
-                            <span class="sub-text">{{ u.tipo_licencia }}</span>
-                        </td>
-                        <td class="small">{{ u.vigencia_mostrar }}</td>
-                        <td>
-                            {% if u.estado_acceso == 'Activa' %}
-                            <span class="status-pill active-status">Activa</span>
-                            {% else %}
-                            <span class="status-pill paused-status">Suspendida</span>
-                            {% endif %}
+                            <span class="sub-text text-dark fw-semibold">{{ u.email }}</span>
+                            <span class="sub-text">
+                                <i class="bi bi-telephone me-1"></i>{{ u.telefono or 'Sin teléfono directo' }}
+                            </span>
+                            <span class="sub-text">
+                                <i class="bi bi-building me-1"></i>{{ u.telefono_empresa or 'Sin teléfono de empresa' }}
+                            </span>
                         </td>
                         <td class="col-right">
-                            {% if u.id == user.id %}
-                            <span class="small texto-secundario fst-italic">Tu sesión actual</span>
-                            {% else %}
-                            <button type="button" class="btn-toggle-status me-1" onclick="cargarUsuarioParaEditar(this.closest('tr'))">
-                                Editar
+                            <button type="button" class="btn-action-row me-1 btn-editar-usuario" title="Editar usuario y credencial">
+                                <i class="bi bi-pencil me-1"></i>Editar
                             </button>
 
-                            <form method="POST" action="/usuarios/estado/{{ u.id }}" class="d-inline">
-                                <button type="submit" class="btn-toggle-status me-1">
-                                    {% if u.estado_acceso == 'Activa' %}Revocar{% else %}Activar{% endif %}
-                                </button>
-                            </form>
+                            <a href="/credencial/{{ u.id }}" target="_blank" rel="noopener" class="btn-cred-mini me-1" title="Ver y compartir credencial">
+                                <i class="bi bi-person-vcard"></i>
+                                <span>Credencial</span>
+                            </a>
 
+                            {% if u.id != user.id %}
                             <form method="POST" action="/usuarios/eliminar/{{ u.id }}" class="d-inline form-eliminar-usuario"
                                   data-nombre="{{ u.nombre }}">
                                 <button type="submit" class="btn-delete-user" title="Eliminar usuario">
                                     <i class="bi bi-trash3"></i>
                                 </button>
                             </form>
+                            {% else %}
+                            <span class="badge bg-light text-muted border ms-1">Tu sesión</span>
                             {% endif %}
                         </td>
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="6" class="text-center py-4 texto-secundario">
+                        <td colspan="4" class="text-center py-4 texto-secundario">
                             No hay usuarios registrados.
                         </td>
                     </tr>
@@ -230,79 +271,190 @@
 
 {% block extra_scripts %}
 <script>
-    document.querySelectorAll('.form-eliminar-usuario').forEach(form => {
-        form.addEventListener('submit', function(e) {
-            const nombre = this.dataset.nombre || 'este usuario';
-            if (!confirm(`¿Eliminar definitivamente al usuario '${nombre}'?`)) {
-                e.preventDefault();
+    (function () {
+        const grid = document.getElementById('usuarios-grid');
+        const panelForm = document.getElementById('panel-form-usuario');
+        const inputFoto = document.getElementById('usuario-foto');
+        const previewImg = document.getElementById('foto-preview-img');
+        const previewIcon = document.getElementById('foto-preview-icon');
+        const fotoHelp = document.getElementById('foto-help-text');
+        const labelFoto = document.getElementById('label-foto');
+        const avisoPropia = document.getElementById('aviso-propia-cuenta');
+        const selectRol = document.getElementById('usuario-rol');
+
+        function limpiarResaltadoFilas() {
+            document.querySelectorAll('#access-table-body tr.fila-editando').forEach(function (tr) {
+                tr.classList.remove('fila-editando');
+            });
+        }
+
+        function abrirPanel() {
+            panelForm.classList.remove('d-none');
+            grid.classList.add('panel-abierto');
+        }
+
+        function cerrarPanel() {
+            document.getElementById('form-usuario').reset();
+            document.getElementById('usuario-edit-id').value = '';
+            selectRol.disabled = false;
+            avisoPropia.classList.add('d-none');
+            mostrarPreviewFoto('');
+            limpiarResaltadoFilas();
+            panelForm.classList.add('d-none');
+            grid.classList.remove('panel-abierto');
+        }
+
+        function mostrarPreviewFoto(srcUrl) {
+            if (srcUrl) {
+                previewImg.src = srcUrl;
+                previewImg.classList.remove('d-none');
+                previewIcon.classList.add('d-none');
+            } else {
+                previewImg.src = '';
+                previewImg.classList.add('d-none');
+                previewIcon.classList.remove('d-none');
+            }
+        }
+
+        // Vista previa inmediata al elegir archivo de foto
+        inputFoto.addEventListener('change', function () {
+            const archivo = this.files && this.files[0];
+            if (!archivo) return;
+            const reader = new FileReader();
+            reader.onload = function (ev) {
+                mostrarPreviewFoto(ev.target.result);
+            };
+            reader.readAsDataURL(archivo);
+        });
+
+        // Confirmación al eliminar usuario
+        document.querySelectorAll('.form-eliminar-usuario').forEach(function (form) {
+            form.addEventListener('submit', function (e) {
+                const nombre = this.dataset.nombre || 'este usuario';
+                if (!confirm("¿Eliminar definitivamente al usuario '" + nombre + "'?")) {
+                    e.preventDefault();
+                }
+            });
+        });
+
+        // Mostrar / ocultar contraseña
+        document.getElementById('btn-toggle-pass').addEventListener('click', function () {
+            const input = document.getElementById('usuario-contrasena');
+            const icono = document.getElementById('icono-ojito-usuario');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icono.classList.replace('bi-eye', 'bi-eye-slash');
+            } else {
+                input.type = 'password';
+                icono.classList.replace('bi-eye-slash', 'bi-eye');
             }
         });
-    });
 
-    function togglePassUsuario() {
-        const input = document.getElementById('usuario-contrasena');
-        const icono = document.getElementById('icono-ojito-usuario');
-        if (input.type === 'password') {
-            input.type = 'text';
-            icono.classList.replace('bi-eye', 'bi-eye-slash');
-        } else {
-            input.type = 'password';
-            icono.classList.replace('bi-eye-slash', 'bi-eye');
-        }
-    }
+        // Filtros por rol
+        document.querySelectorAll('[data-filtro-rol]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const rol = this.dataset.filtroRol;
+                document.querySelectorAll('[data-filtro-rol]').forEach(function (b) { b.classList.remove('active'); });
+                this.classList.add('active');
 
-    function filtrarPorRol(rol, boton) {
-        if (boton) {
-            document.querySelectorAll('.filter-btn').forEach((btn) => btn.classList.remove('active'));
-            boton.classList.add('active');
-        }
-
-        const filas = document.querySelectorAll('#access-table-body tr[data-rol]');
-        let visibles = 0;
-
-        filas.forEach((fila) => {
-            const coincide = rol === 'Todos' || fila.dataset.rol === rol;
-            fila.style.display = coincide ? '' : 'none';
-            if (coincide) visibles++;
+                const filas = document.querySelectorAll('#access-table-body tr[data-rol]');
+                let visibles = 0;
+                filas.forEach(function (fila) {
+                    const coincide = rol === 'Todos' || fila.dataset.rol === rol;
+                    fila.classList.toggle('d-none', !coincide);
+                    if (coincide) visibles++;
+                });
+                document.getElementById('total-accesos-tag').textContent = visibles + ' registro(s) visible(s)';
+            });
         });
 
-        document.getElementById('total-accesos-tag').textContent = `${visibles} registro(s) visible(s)`;
-    }
+        function abrirModoNuevoUsuario() {
+            document.getElementById('form-usuario').reset();
+            document.getElementById('usuario-edit-id').value = '';
+            selectRol.disabled = false;
+            avisoPropia.classList.add('d-none');
+            limpiarResaltadoFilas();
 
-    function cargarUsuarioParaEditar(fila) {
-        if (!fila) return;
-        const d = fila.dataset;
+            inputFoto.required = true;
+            mostrarPreviewFoto('');
+            labelFoto.textContent = 'Foto para credencial *';
+            fotoHelp.textContent = 'Formatos: JPG, PNG o WEBP. Obligatoria al dar de alta.';
 
-        document.getElementById('usuario-edit-id').value = d.id;
-        document.getElementById('usuario-nombre').value = d.nombre;
-        document.getElementById('usuario-correo').value = d.email;
-        document.getElementById('usuario-rol').value = d.perfil;
-        document.getElementById('licencia-tipo').value = d.licencia || 'Anual Pro';
-        document.getElementById('licencia-vencimiento').value = d.vigencia || '';
-        document.getElementById('acceso-estado').value = d.estado || 'Activa';
+            const passInput = document.getElementById('usuario-contrasena');
+            passInput.required = true;
+            passInput.placeholder = '••••••••';
+            document.getElementById('label-contrasena').textContent = 'Contraseña de acceso *';
+            document.getElementById('titulo-form-usuario').textContent = 'Añadir nuevo usuario';
+            document.getElementById('btn-guardar-usuario').textContent = 'Registrar usuario y credencial';
 
-        const passInput = document.getElementById('usuario-contrasena');
-        passInput.value = '';
-        passInput.required = false;
-        passInput.placeholder = 'Dejar vacío para conservar la actual';
-        document.getElementById('label-contrasena').textContent = 'Nueva contraseña (opcional)';
+            abrirPanel();
+            document.getElementById('usuario-nombre').focus();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
 
-        document.getElementById('titulo-form-usuario').textContent = `Editar acceso: ${d.nombre}`;
-        document.getElementById('btn-guardar-usuario').textContent = 'Guardar cambios de acceso';
-        document.getElementById('btn-cancelar-edicion').hidden = false;
-        document.getElementById('usuario-nombre').focus();
-    }
+        function cargarUsuarioParaEditar(fila) {
+            if (!fila) return;
+            const d = fila.dataset;
 
-    function resetFormUsuario() {
-        document.getElementById('form-usuario').reset();
-        document.getElementById('usuario-edit-id').value = '';
-        const passInput = document.getElementById('usuario-contrasena');
-        passInput.required = true;
-        passInput.placeholder = '••••••••';
-        document.getElementById('label-contrasena').textContent = 'Contraseña de acceso *';
-        document.getElementById('titulo-form-usuario').textContent = 'Otorgar nuevo acceso';
-        document.getElementById('btn-guardar-usuario').textContent = 'Asignar licencia y acceso';
-        document.getElementById('btn-cancelar-edicion').hidden = true;
-    }
+            limpiarResaltadoFilas();
+            fila.classList.add('fila-editando');
+
+            document.getElementById('usuario-edit-id').value = d.id;
+            document.getElementById('usuario-nombre').value = d.nombre || '';
+            document.getElementById('usuario-puesto').value = d.puesto || '';
+            document.getElementById('usuario-telefono').value = d.telefono || '';
+            document.getElementById('usuario-tel-empresa').value = d.telEmpresa || '';
+            document.getElementById('usuario-correo').value = d.email || '';
+            selectRol.value = d.perfil || 'asesor';
+
+            const esPropia = d.propia === '1';
+            selectRol.disabled = esPropia;
+            avisoPropia.classList.toggle('d-none', !esPropia);
+
+            inputFoto.value = '';
+            inputFoto.required = false;
+            mostrarPreviewFoto(d.fotoUrl || '');
+            labelFoto.textContent = d.fotoUrl ? 'Cambiar foto de credencial (opcional)' : 'Subir foto de credencial';
+            fotoHelp.textContent = d.fotoUrl
+                ? 'Se conservará la foto actual si no seleccionas un archivo nuevo.'
+                : 'Este usuario aún no tiene foto. Sube una imagen JPG/PNG/WEBP.';
+
+            const passInput = document.getElementById('usuario-contrasena');
+            passInput.value = '';
+            passInput.required = false;
+            passInput.placeholder = 'Dejar vacío para conservar la actual';
+            document.getElementById('label-contrasena').textContent = 'Nueva contraseña (opcional)';
+
+            document.getElementById('titulo-form-usuario').textContent = 'Editar: ' + d.nombre;
+            document.getElementById('btn-guardar-usuario').textContent = 'Guardar cambios';
+
+            abrirPanel();
+            document.getElementById('usuario-nombre').focus();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // Botón "+ Añadir usuario"
+        document.getElementById('btn-anadir-usuario').addEventListener('click', abrirModoNuevoUsuario);
+
+        // Botón "X" para cerrar/minimizar el panel
+        document.getElementById('btn-cerrar-panel').addEventListener('click', cerrarPanel);
+
+        // Botones "Editar" de cada fila
+        document.querySelectorAll('.btn-editar-usuario').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                cargarUsuarioParaEditar(this.closest('tr'));
+            });
+        });
+
+        // Si viene desde /inicio con ?editar=<id>, despliega automáticamente ese usuario
+        const paramsUrl = new URLSearchParams(window.location.search);
+        const editarId = paramsUrl.get('editar');
+        if (editarId) {
+            const filaObj = document.querySelector('#access-table-body tr[data-id="' + editarId + '"]');
+            if (filaObj) {
+                cargarUsuarioParaEditar(filaObj);
+            }
+        }
+    })();
 </script>
 {% endblock %}

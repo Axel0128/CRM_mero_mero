@@ -8,51 +8,81 @@
 {% endblock %}
 
 {% block content %}
-{% set partes_u = datos.usuario.nombre.split() %}
-{% if partes_u|length > 1 %}
-{% set iniciales_u = (partes_u[0][0] ~ partes_u[1][0])|upper %}
-{% else %}
-{% set iniciales_u = datos.usuario.nombre[:2]|upper %}
-{% endif %}
-
 {% if datos.usuario.perfil == 'administrador' %}
-{% set rol_titulo = 'Administrador' %}
 {% set titulo_inicio = 'Inicio del Administrador' %}
 {% elif datos.usuario.perfil == 'directivo' %}
-{% set rol_titulo = 'Directivo CCIE' %}
 {% set titulo_inicio = 'Inicio del Directivo' %}
 {% else %}
-{% set rol_titulo = 'Asesor inmobiliario' %}
 {% set titulo_inicio = 'Inicio del Asesor' %}
 {% endif %}
 
+{% set foto_url_usuario = url_for('static', filename='uploads/fotos/' ~ datos.usuario.foto_archivo) if datos.usuario.foto_archivo else '' %}
+
 <!-- ==================== MIGAS DE PAN Y TÍTULO ==================== -->
-<div class="inicio-breadcrumb">
-    <i class="bi bi-house-door"></i>
-    <span>&gt;</span>
-    <span class="current">Inicio</span>
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div>
+        <div class="inicio-breadcrumb">
+            <i class="bi bi-house-door"></i>
+            <span>&gt;</span>
+            <span class="current">Inicio</span>
+        </div>
+        <div class="inicio-page-title mb-0">
+            <i class="bi bi-house-door-fill"></i>
+            <h2>{{ titulo_inicio }}</h2>
+        </div>
+    </div>
+
+    {% if datos.usuario.perfil == 'administrador' %}
+    <div class="d-flex gap-2">
+        <a href="/dashboard" class="btn-cred-secondary py-2">
+            <i class="bi bi-bar-chart-line"></i>
+            <span>Ver Dashboard completo</span>
+        </a>
+    </div>
+    {% endif %}
 </div>
 
-<div class="inicio-page-title">
-    <i class="bi bi-house-door-fill"></i>
-    <h2>{{ titulo_inicio }}</h2>
-</div>
-
-<!-- ==================== FILA 1: TARJETA DEL USUARIO + META DE INGRESOS ==================== -->
+<!-- ==================== FILA 1: CREDENCIAL DEL USUARIO + META DE INGRESOS ==================== -->
 <div class="row g-3 mb-3">
 
-    <!-- TARJETA DEL ASESOR / USUARIO -->
+    <!-- TARJETA / CREDENCIAL DEL USUARIO -->
     <div class="col-lg-6">
         <article class="card-inicio advisor-card">
-            <div class="sparkle-lines" aria-hidden="true">
-                <span></span><span></span><span></span>
+            <div class="advisor-header-actions">
+                <span class="badge-folio-inicio">
+                    <i class="bi bi-person-vcard me-1"></i>Credencial · {{ datos.usuario.codigo_credencial }}
+                </span>
+                {% if datos.usuario.perfil == 'administrador' %}
+                <a href="/usuarios?editar={{ datos.usuario.id }}" class="btn-editar-cred-mini" title="Modificar datos y foto de tu credencial">
+                    <i class="bi bi-pencil"></i>
+                    <span>Editar credencial</span>
+                </a>
+                {% endif %}
             </div>
 
+            {% if not datos.usuario.credencial_completa and datos.usuario.perfil == 'administrador' %}
+            <div class="aviso-cred-incompleta">
+                <span>
+                    <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                    Faltan datos de tu credencial (foto, puesto o teléfonos).
+                </span>
+                <a href="/usuarios?editar={{ datos.usuario.id }}" class="fw-bold text-decoration-underline text-reset text-nowrap">
+                    Completar ahora
+                </a>
+            </div>
+            {% endif %}
+
             <div class="advisor-top">
-                <div class="advisor-avatar">{{ iniciales_u }}</div>
+                <div class="advisor-avatar">
+                    {% if foto_url_usuario %}
+                    <img src="{{ foto_url_usuario }}" alt="{{ datos.usuario.nombre }}">
+                    {% else %}
+                    {{ datos.usuario.iniciales }}
+                    {% endif %}
+                </div>
                 <div class="advisor-identity">
                     <h3 id="inicioNombreUsuario">{{ datos.usuario.nombre }}</h3>
-                    <span class="badge-rol-inicio" id="inicioRolUsuario">{{ rol_titulo }}</span>
+                    <span class="badge-rol-inicio" id="inicioPuestoUsuario">{{ datos.usuario.puesto }}</span>
                 </div>
             </div>
 
@@ -61,48 +91,64 @@
             <ul class="advisor-contact">
                 <li>
                     <div class="contact-icon-wrap">
+                        <i class="bi bi-telephone"></i>
+                    </div>
+                    <div class="contact-detail">
+                        <span class="contact-label">Número directo</span>
+                        <div class="contact-value-row">
+                            <span id="inicioTelUsuario">{{ datos.usuario.telefono or 'Sin registrar' }}</span>
+                            {% if datos.usuario.telefono %}
+                            <button type="button" class="copy-btn-inicio" data-copiar="{{ datos.usuario.telefono }}" title="Copiar número directo">
+                                <i class="bi bi-copy"></i>
+                            </button>
+                            {% endif %}
+                        </div>
+                    </div>
+                </li>
+
+                <li>
+                    <div class="contact-icon-wrap">
+                        <i class="bi bi-building"></i>
+                    </div>
+                    <div class="contact-detail">
+                        <span class="contact-label">Teléfono de la empresa ({{ datos.usuario.empresa }})</span>
+                        <div class="contact-value-row">
+                            <span id="inicioTelEmpresa">{{ datos.usuario.telefono_empresa or 'Sin registrar' }}</span>
+                            {% if datos.usuario.telefono_empresa %}
+                            <button type="button" class="copy-btn-inicio" data-copiar="{{ datos.usuario.telefono_empresa }}" title="Copiar teléfono de la empresa">
+                                <i class="bi bi-copy"></i>
+                            </button>
+                            {% endif %}
+                        </div>
+                    </div>
+                </li>
+
+                <li>
+                    <div class="contact-icon-wrap">
                         <i class="bi bi-envelope"></i>
                     </div>
                     <div class="contact-detail">
                         <span class="contact-label">Correo electrónico</span>
                         <div class="contact-value-row">
                             <span class="text-truncate" id="inicioEmailUsuario">{{ datos.usuario.email }}</span>
-                            <button type="button" class="copy-btn-inicio" id="btnCopiarCorreo" title="Copiar correo">
+                            <button type="button" class="copy-btn-inicio" data-copiar="{{ datos.usuario.email }}" title="Copiar correo">
                                 <i class="bi bi-copy"></i>
                             </button>
                         </div>
                     </div>
                 </li>
-
-                <li>
-                    <div class="contact-icon-wrap">
-                        <i class="bi bi-shield-check"></i>
-                    </div>
-                    <div class="contact-detail">
-                        <span class="contact-label">Licencia y vigencia</span>
-                        <div class="contact-value-row">
-                            <span>{{ datos.usuario.tipo_licencia }} · Vigencia: {{ datos.usuario.vigencia }}</span>
-                        </div>
-                    </div>
-                </li>
-
-                <li>
-                    <div class="contact-icon-wrap">
-                        <i class="bi bi-geo-alt"></i>
-                    </div>
-                    <div class="contact-detail">
-                        <span class="contact-label">Institución</span>
-                        <div class="contact-value-row">
-                            <span id="inicioSedeUsuario">CCIE · AMPI Nacional</span>
-                        </div>
-                    </div>
-                </li>
             </ul>
 
-            <button type="button" class="btn-share-card" id="btnCompartirTarjeta">
-                <i class="bi bi-share"></i>
-                <span id="textoCompartirTarjeta">Compartir tarjeta de contacto</span>
-            </button>
+            <div class="cred-actions-row">
+                <button type="button" class="btn-share-card flex-grow-1" id="btnAbrirModalCredencial">
+                    <i class="bi bi-share"></i>
+                    <span>Compartir credencial</span>
+                </button>
+                <a href="/credencial/{{ datos.usuario.id }}" target="_blank" rel="noopener" class="btn-cred-secondary" title="Abrir tarjeta digital / imprimir PDF">
+                    <i class="bi bi-box-arrow-up-right"></i>
+                    <span>Ver tarjeta</span>
+                </a>
+            </div>
         </article>
     </div>
 
@@ -294,7 +340,7 @@
 
 </div>
 
-<!-- ==================== FILA 3: BARRA DE RESUMEN GENERAL ==================== -->
+<!-- ==================== FILA 3: BARRA DE RESUMEN GENERAL DE TODO EL CRM ==================== -->
 <section class="card-inicio summary-bar">
     <div class="summary-title">
         <i class="bi bi-graph-up"></i>
@@ -354,6 +400,16 @@
     {% if datos.usuario.perfil == 'administrador' %}
     <div class="summary-divider"></div>
 
+    <a href="/usuarios" class="summary-stat" title="Administrar usuarios y credenciales">
+        <i class="bi bi-people"></i>
+        <div class="stat-info">
+            <span class="stat-info-label">Usuarios</span>
+            <span class="stat-pill">{{ datos.resumen.usuarios_totales }}</span>
+        </div>
+    </a>
+
+    <div class="summary-divider"></div>
+
     <a href="/papelera" class="summary-stat" title="Revisar prospectos en papelera">
         <i class="bi bi-trash3"></i>
         <div class="stat-info">
@@ -364,11 +420,133 @@
     {% endif %}
 </section>
 
-<!-- Datos JSON seguros para Chart.js (cero Jinja dentro de JS) -->
+<!-- Datos JSON seguros para JS -->
 <script type="application/json" id="datosInicioGrafica">{{ datos.grafica | tojson }}</script>
+<script type="application/json" id="datosCredencialInicio">{{ {
+    'id': datos.usuario.id,
+    'nombre': datos.usuario.nombre,
+    'iniciales': datos.usuario.iniciales,
+    'puesto': datos.usuario.puesto,
+    'telefono': datos.usuario.telefono,
+    'telefonoEmpresa': datos.usuario.telefono_empresa,
+    'email': datos.usuario.email,
+    'codigo': datos.usuario.codigo_credencial,
+    'fotoUrl': foto_url_usuario,
+    'urlPublica': url_for('ver_credencial', usuario_id=datos.usuario.id, _external=True)
+} | tojson }}</script>
+{% endblock %}
+
+{% block modals %}
+<!-- ==================== MODAL: COMPARTIR CREDENCIAL DIGITAL ==================== -->
+<div class="modal fade" id="modalCredencial" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <div class="modal-header bg-light border-bottom">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-person-vcard-fill text-success fs-4"></i>
+                    <div>
+                        <h5 class="modal-title fw-bold mb-0">Credencial Corporativa CCIE</h5>
+                        <small class="text-muted">Elige cómo deseas compartir tu tarjeta de presentación</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+
+            <div class="modal-body p-4">
+                <!-- Vista previa de la credencial -->
+                <div class="cred-modal-card mb-4">
+                    <div class="cred-modal-left">
+                        <div class="small fw-semibold opacity-75">CRM CCIE</div>
+                        <div class="cred-modal-photo">
+                            {% if datos.usuario.foto_archivo %}
+                            <img src="{{ url_for('static', filename='uploads/fotos/' ~ datos.usuario.foto_archivo) }}" alt="{{ datos.usuario.nombre }}">
+                            {% else %}
+                            {{ datos.usuario.iniciales }}
+                            {% endif %}
+                        </div>
+                        <span class="cred-modal-folio">{{ datos.usuario.codigo_credencial }}</span>
+                        <div class="small opacity-75">Credencial Corporativa</div>
+                    </div>
+
+                    <div class="cred-modal-right">
+                        <span class="cred-modal-org">CCIE</span>
+                        <h4 class="cred-modal-name">{{ datos.usuario.nombre }}</h4>
+                        <div>
+                            <span class="badge-rol-inicio">{{ datos.usuario.puesto }}</span>
+                        </div>
+
+                        <ul class="cred-modal-list">
+                            <li>
+                                <i class="bi bi-telephone"></i>
+                                <span><strong>Directo:</strong> {{ datos.usuario.telefono or 'Sin registrar' }}</span>
+                            </li>
+                            <li>
+                                <i class="bi bi-building"></i>
+                                <span><strong>Empresa:</strong> {{ datos.usuario.telefono_empresa or 'Sin registrar' }}</span>
+                            </li>
+                            <li>
+                                <i class="bi bi-envelope"></i>
+                                <span class="text-break"><strong>Correo:</strong> {{ datos.usuario.email }}</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- 3 Métodos para compartir -->
+                <div class="row g-2">
+                    <div class="col-md-4">
+                        <button type="button" class="share-option-btn" id="btnDescargarCredPng">
+                            <div class="share-option-icon"><i class="bi bi-image"></i></div>
+                            <div>
+                                <div class="fw-bold small">Descargar PNG</div>
+                                <div class="text-muted" style="font-size: 0.73rem;">Ideal para enviar por WhatsApp</div>
+                            </div>
+                        </button>
+                    </div>
+
+                    <div class="col-md-4">
+                        <a href="/credencial/{{ datos.usuario.id }}?print=1" target="_blank" rel="noopener" class="share-option-btn">
+                            <div class="share-option-icon pdf"><i class="bi bi-file-earmark-pdf"></i></div>
+                            <div>
+                                <div class="fw-bold small">Guardar PDF</div>
+                                <div class="text-muted" style="font-size: 0.73rem;">Para correo formal o impresión</div>
+                            </div>
+                        </a>
+                    </div>
+
+                    <div class="col-md-4">
+                        <button type="button" class="share-option-btn" id="btnCompartirCredWa">
+                            <div class="share-option-icon wa"><i class="bi bi-whatsapp"></i></div>
+                            <div>
+                                <div class="fw-bold small">WhatsApp</div>
+                                <div class="text-muted" style="font-size: 0.73rem;">Envía tus datos en un mensaje</div>
+                            </div>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer bg-light d-flex justify-content-between flex-wrap gap-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary rounded-3" id="btnCopiarTextoCred">
+                    <i class="bi bi-clipboard me-1"></i>
+                    <span id="lblCopiarTextoCred">Copiar datos en texto</span>
+                </button>
+                <div class="d-flex gap-2">
+                    {% if datos.usuario.perfil == 'administrador' %}
+                    <a href="/usuarios?editar={{ datos.usuario.id }}" class="btn btn-sm btn-light border rounded-3">
+                        <i class="bi bi-pencil me-1"></i>Editar mis datos
+                    </a>
+                    {% endif %}
+                    <button type="button" class="btn btn-sm btn-success rounded-3 px-3" data-bs-dismiss="modal">Listo</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 {% endblock %}
 
 {% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/credencial_canvas.js') }}"></script>
 <script>
     (function () {
         // 1. Aplicar ancho de barra de progreso de meta desde data-ancho
@@ -378,37 +556,54 @@
             barra.style.width = Math.max(0, Math.min(100, pct)) + '%';
         }
 
-        // 2. Copiar correo del usuario
-        const btnCopiar = document.getElementById('btnCopiarCorreo');
-        if (btnCopiar) {
-            btnCopiar.addEventListener('click', function () {
-                const correo = document.getElementById('inicioEmailUsuario').textContent.trim();
-                navigator.clipboard.writeText(correo).then(function () {
-                    btnCopiar.innerHTML = '<i class="bi bi-check2 text-success"></i>';
+        // 2. Botones rápidos de copiar teléfono / empresa / correo
+        document.querySelectorAll('.copy-btn-inicio[data-copiar]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                const texto = this.dataset.copiar || '';
+                if (!texto) return;
+                const el = this;
+                navigator.clipboard.writeText(texto).then(function () {
+                    el.innerHTML = '<i class="bi bi-check2 text-success"></i>';
                     setTimeout(function () {
-                        btnCopiar.innerHTML = '<i class="bi bi-copy"></i>';
+                        el.innerHTML = '<i class="bi bi-copy"></i>';
                     }, 1800);
                 });
             });
+        });
+
+        // 3. Modal y acciones de compartir credencial
+        const datosCred = JSON.parse(document.getElementById('datosCredencialInicio').textContent || '{}');
+        const modalCredEl = document.getElementById('modalCredencial');
+        const modalCred = modalCredEl ? new bootstrap.Modal(modalCredEl) : null;
+
+        const btnAbrir = document.getElementById('btnAbrirModalCredencial');
+        if (btnAbrir && modalCred) {
+            btnAbrir.addEventListener('click', function () {
+                modalCred.show();
+            });
         }
 
-        // 3. Compartir / copiar tarjeta de contacto
-        const btnShare = document.getElementById('btnCompartirTarjeta');
-        if (btnShare) {
-            btnShare.addEventListener('click', function () {
-                const nombre = document.getElementById('inicioNombreUsuario').textContent.trim();
-                const rol = document.getElementById('inicioRolUsuario').textContent.trim();
-                const email = document.getElementById('inicioEmailUsuario').textContent.trim();
-                const sede = document.getElementById('inicioSedeUsuario').textContent.trim();
-                const texto = `Tarjeta de contacto CCIE:\n${nombre} - ${rol}\nCorreo: ${email}\nInstitución: ${sede}`;
+        const btnPng = document.getElementById('btnDescargarCredPng');
+        if (btnPng) {
+            btnPng.addEventListener('click', function () {
+                window.CredencialCCIE.descargarPNG(datosCred);
+            });
+        }
 
-                navigator.clipboard.writeText(texto).then(function () {
-                    const span = document.getElementById('textoCompartirTarjeta');
-                    const original = span.textContent;
-                    span.textContent = '¡Tarjeta copiada al portapapeles!';
-                    setTimeout(function () {
-                        span.textContent = original;
-                    }, 2200);
+        const btnWa = document.getElementById('btnCompartirCredWa');
+        if (btnWa) {
+            btnWa.addEventListener('click', function () {
+                window.CredencialCCIE.abrirWhatsApp(datosCred);
+            });
+        }
+
+        const btnCopiarTxt = document.getElementById('btnCopiarTextoCred');
+        if (btnCopiarTxt) {
+            btnCopiarTxt.addEventListener('click', function () {
+                window.CredencialCCIE.copiarTexto(datosCred).then(function () {
+                    const lbl = document.getElementById('lblCopiarTextoCred');
+                    lbl.textContent = '¡Datos copiados!';
+                    setTimeout(function () { lbl.textContent = 'Copiar datos en texto'; }, 2000);
                 });
             });
         }

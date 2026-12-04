@@ -255,9 +255,10 @@ class DatabaseManager:
                 "ALTER TABLE cursos ADD COLUMN cupo_minimo INT DEFAULT 15",
                 "ALTER TABLE cursos ADD COLUMN temario TEXT DEFAULT NULL",
                 "ALTER TABLE cursos ADD COLUMN banner_archivo VARCHAR(255) DEFAULT NULL",
-                "ALTER TABLE usuarios ADD COLUMN tipo_licencia VARCHAR(100) DEFAULT 'Anual Pro'",
-                "ALTER TABLE usuarios ADD COLUMN vigencia_licencia DATE DEFAULT NULL",
-                "ALTER TABLE usuarios ADD COLUMN estado_acceso VARCHAR(30) DEFAULT 'Activa'"
+                "ALTER TABLE usuarios ADD COLUMN puesto VARCHAR(150) DEFAULT NULL",
+                "ALTER TABLE usuarios ADD COLUMN telefono VARCHAR(50) DEFAULT NULL",
+                "ALTER TABLE usuarios ADD COLUMN telefono_empresa VARCHAR(50) DEFAULT NULL",
+                "ALTER TABLE usuarios ADD COLUMN foto_archivo VARCHAR(255) DEFAULT NULL"
             ]
             for parche in parches:
                 try:

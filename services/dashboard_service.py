@@ -248,13 +248,26 @@ class DashboardService:
         es_asesor = user.get('perfil') == 'asesor'
         vendedor_id = user.get('id') if es_asesor else None
 
-        # 1. Datos extendidos del usuario logueado (licencia y vigencia)
+        # 1. Datos completos de credencial del usuario logueado
         u_db = self.db.fetch_one_dict("""
             SELECT id, nombre, email, perfil, meta_ventas,
-                   COALESCE(tipo_licencia, 'Anual Pro') as tipo_licencia,
-                   DATE_FORMAT(vigencia_licencia, '%d/%m/%Y') as vigencia_fmt
+                   COALESCE(puesto, '') as puesto,
+                   COALESCE(telefono, '') as telefono,
+                   COALESCE(telefono_empresa, '') as telefono_empresa,
+                   COALESCE(foto_archivo, '') as foto_archivo
             FROM usuarios WHERE id = ?
         """, (user['id'],)) or user
+
+        nombre_u = u_db.get('nombre') or user['nombre']
+        partes_u = nombre_u.strip().split()
+        iniciales_u = (partes_u[0][0] + partes_u[1][0]).upper() if len(partes_u) > 1 else nombre_u[:2].upper()
+        perfil_u = (u_db.get('perfil') or user['perfil'] or 'asesor').lower()
+        puestos_default = {
+            'administrador': 'Administrador General',
+            'directivo': 'Directivo CCIE',
+            'asesor': 'Asesor Inmobiliario'
+        }
+        puesto_u = (u_db.get('puesto') or '').strip() or puestos_default.get(perfil_u, 'Colaborador CCIE')
 
         # 2. Agenda de seguimientos programados (prioriza hoy y atrasados; si no hay, muestra próximos)
         filtro_v = "AND p.vendedor_id = ?" if es_asesor else ""
@@ -311,6 +324,8 @@ class DashboardService:
 
         cursos_row = self.db.fetch_one("SELECT COUNT(*) FROM cursos")
         papelera_row = self.db.fetch_one("SELECT COUNT(*) FROM prospectos WHERE estado = 'Papelera'")
+        usuarios_tot_row = self.db.fetch_one("SELECT COUNT(*) FROM usuarios")
+        ventas_tot_row = self.db.fetch_one("SELECT COUNT(*) FROM ventas")
 
         faltante = max(0.0, meta_total - logrado)
         pct_meta = round((logrado / meta_total) * 100) if meta_total > 0 else 0
@@ -336,13 +351,30 @@ class DashboardService:
         mapa_ing = {r['mes_key']: round(float(r['total']), 2) for r in ing_mes_rows}
         ingresos_mensuales = [mapa_ing.get(k, 0.0) for k, _ in meses_ref]
 
+        telefono_u = (u_db.get('telefono') or '').strip()
+        tel_empresa_u = (u_db.get('telefono_empresa') or '').strip()
+        foto_u = (u_db.get('foto_archivo') or '').strip()
+        credencial_completa = bool(
+            nombre_u and (u_db.get('email') or user['email'])
+            and (u_db.get('puesto') or '').strip()
+            and telefono_u and tel_empresa_u and foto_u
+        )
+
         return {
             'usuario': {
-                'nombre': u_db.get('nombre') or user['nombre'],
+                'id': u_db.get('id') or user['id'],
+                'nombre': nombre_u,
+                'iniciales': iniciales_u,
                 'email': u_db.get('email') or user['email'],
-                'perfil': u_db.get('perfil') or user['perfil'],
-                'tipo_licencia': u_db.get('tipo_licencia') or 'Anual Pro',
-                'vigencia': u_db.get('vigencia_fmt') or 'Vigente'
+                'perfil': perfil_u,
+                'puesto': puesto_u,
+                'puesto_raw': (u_db.get('puesto') or '').strip(),
+                'telefono': telefono_u,
+                'telefono_empresa': tel_empresa_u,
+                'foto_archivo': foto_u,
+                'empresa': 'CCIE',
+                'codigo_credencial': f"CCIE-2026-{(u_db.get('id') or user['id']):03d}",
+                'credencial_completa': credencial_completa
             },
             'seguimientos': seguimientos,
             'meta': {
@@ -366,6 +398,8 @@ class DashboardService:
                 'prospectos_activos': int(p_act_row[0]) if p_act_row and p_act_row[0] else 0,
                 'clientes_activos': int(c_act_row[0]) if c_act_row and c_act_row[0] else 0,
                 'cursos_catalogo': int(cursos_row[0]) if cursos_row and cursos_row[0] else 0,
+                'usuarios_totales': int(usuarios_tot_row[0]) if usuarios_tot_row and usuarios_tot_row[0] else 0,
+                'ventas_totales': int(ventas_tot_row[0]) if ventas_tot_row and ventas_tot_row[0] else 0,
                 'en_papelera': int(papelera_row[0]) if papelera_row and papelera_row[0] else 0
             }
         }
