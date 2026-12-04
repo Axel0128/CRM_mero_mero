@@ -225,14 +225,15 @@
                class="nav-link {% if request.path.startswith('/clientes') %}active{% endif %}">
                 <i class="bi bi-person-check"></i>
                 <span>{% if user.perfil == 'asesor' %}Mis Clientes{% else %}Clientes{% endif %}</span>
+                
             </a>
 
-            {% if user.perfil in ['administrador', 'directivo'] %}
-            <a href="#" class="nav-link">
+             {% if user.perfil in ['administrador', 'directivo'] %}
+            <a href="/ventas" class="nav-link {% if request.path.startswith('/ventas') %}active{% endif %}">
                 <i class="bi bi-cash-coin"></i>
                 <span>Ventas</span>
             </a>
-            {% endif %}
+              {% endif %}
 
             {% if user.perfil == 'administrador' %}
             <a href="/cursos" class="nav-link {% if request.path.startswith('/cursos') %}active{% endif %}">
@@ -263,6 +264,8 @@
                 <span>Papelera</span>
             </a>
             {% endif %}
+
+           
 
         </div>
 

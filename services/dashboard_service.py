@@ -275,6 +275,7 @@ class DashboardService:
 
         seguimientos = self.db.fetch_all_dict(f"""
             SELECT p.id, p.nombre, p.apellido_paterno, p.proxima_accion, p.estado,
+                   COALESCE(u.nombre, 'Sin asignar') as asesor_nombre,
                    DATE_FORMAT(p.fecha_proxima_accion, '%d/%m/%Y %H:%i') as fecha_hora_fmt,
                    DATE_FORMAT(p.fecha_proxima_accion, '%H:%i hrs.') as hora_fmt,
                    CASE
@@ -283,6 +284,7 @@ class DashboardService:
                        ELSE 'PRÓXIMO'
                    END as urgencia
             FROM prospectos p
+            LEFT JOIN usuarios u ON p.vendedor_id = u.id
             WHERE p.estado NOT IN ('Cerrado', 'Papelera')
               AND p.proxima_accion IS NOT NULL
               AND p.fecha_proxima_accion IS NOT NULL
@@ -290,7 +292,7 @@ class DashboardService:
             ORDER BY p.fecha_proxima_accion ASC
             LIMIT 5
         """, params_v)
-
+        
         for s in seguimientos:
             s['prospecto_nombre'] = f"{s['nombre']} {s.get('apellido_paterno') or ''}".strip()
 

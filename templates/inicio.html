@@ -33,13 +33,17 @@
     </div>
 
     {% if datos.usuario.perfil == 'administrador' %}
-    <div class="d-flex gap-2">
-        <a href="/dashboard" class="btn-cred-secondary py-2">
-            <i class="bi bi-bar-chart-line"></i>
-            <span>Ver Dashboard completo</span>
-        </a>
-    </div>
-    {% endif %}
+ <div class="d-flex gap-2 flex-wrap">
+     <a href="/ventas" class="btn-cred-secondary py-2">
+         <i class="bi bi-cash-coin"></i>
+         <span>Ir a Ventas</span>
+     </a>
+     <a href="/dashboard" class="btn-cred-secondary py-2">
+         <i class="bi bi-bar-chart-line"></i>
+         <span>Ver Dashboard completo</span>
+     </a>
+ </div>
+ {% endif %}
 </div>
 
 <!-- ==================== FILA 1: CREDENCIAL DEL USUARIO + META DE INGRESOS ==================== -->
@@ -265,7 +269,7 @@
                                 {% endif %}
                             </div>
                             <h4>{{ s.proxima_accion }}</h4>
-                            <p>Con {{ s.prospecto_nombre }} · Estado: {{ s.estado }}</p>
+                            <p>Con {{ s.prospecto_nombre }} · Estado: {{ s.estado }}{% if datos.usuario.perfil != 'asesor' %} · Asesor: <strong>{{ s.asesor_nombre }}</strong>{% endif %}</p>
                         </div>
                         <i class="bi bi-chevron-right text-muted"></i>
                     </a>
@@ -354,7 +358,7 @@
         <div class="stat-info">
             <span class="stat-info-label">Prospectos activos</span>
             <span class="stat-pill">{{ datos.resumen.prospectos_activos }}</span>
-        </div>
+        </div>      
     </a>
 
     <div class="summary-divider"></div>
@@ -367,6 +371,7 @@
             <span class="stat-pill">{{ datos.resumen.clientes_activos }}</span>
         </div>
     </a>
+    
     {% else %}
     <div class="summary-stat">
         <i class="bi bi-person-check"></i>
@@ -377,8 +382,20 @@
     </div>
     {% endif %}
 
-    <div class="summary-divider"></div>
+    
 
+    {% if datos.usuario.perfil == 'administrador' %}
+ <div class="summary-divider"></div>
+
+ <a href="/ventas" class="summary-stat" title="Ir al registro de ventas e inscripciones">
+     <i class="bi bi-cash-coin"></i>
+     <div class="stat-info">
+         <span class="stat-info-label">Ventas cerradas</span>
+         <span class="stat-pill">{{ datos.resumen.ventas_totales }}</span>
+     </div>
+ </a>
+ {% endif %}
+<div class="summary-divider"></div>
     {% if datos.usuario.perfil == 'administrador' %}
     <a href="/cursos" class="summary-stat" title="Ir al catálogo de cursos CCIE">
         <i class="bi bi-mortarboard"></i>

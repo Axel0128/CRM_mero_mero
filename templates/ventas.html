@@ -1,0 +1,331 @@
+{% extends "base.html" %}
+{% block title %}Ventas - CRM CCIE{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/clientes.css') }}">
+<style>
+    .kpi-grid-ventas {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px;
+    }
+    .kpi-box {
+        background: var(--blanco);
+        border: 1px solid var(--gris-bordes);
+        border-radius: 14px;
+        padding: 16px 20px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+    }
+    .kpi-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        background: var(--verde-pastel);
+        color: var(--verde-principal);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.3rem;
+        flex-shrink: 0;
+    }
+    .client-checklist {
+        max-height: 210px;
+        overflow-y: auto;
+        border: 1px solid var(--gris-bordes);
+        border-radius: 10px;
+        padding: 8px;
+        background: #fcfdfc;
+    }
+    .client-check-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 6px 10px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 0.86rem;
+    }
+    .client-check-item:hover {
+        background: var(--verde-pastel);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, msg in messages %}
+            <div class="alert alert-{{ category if category in ['success', 'danger'] else 'info' }} alert-dismissible fade show py-2 mb-3" role="alert">
+                {{ msg }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+{% endwith %}
+
+<section class="view-section active-view">
+    <div class="crm-breadcrumb">
+        <a href="/panel" class="text-decoration-none text-reset"><i class="bi bi-house-door"></i></a>
+        <span>&gt;</span>
+        <a href="/panel" class="breadcrumb-link">Inicio</a>
+        <span>&gt;</span>
+        <span class="current">Ventas e Inscripciones</span>
+    </div>
+
+    <div class="page-header-row">
+        <div class="page-title">
+            <i class="bi bi-cash-coin"></i>
+            <h2>Ventas e Inscripciones</h2>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="/ventas/exportar" class="btn btn-light border fw-semibold" style="border-radius: 10px; font-size: 0.86rem;">
+                <i class="bi bi-file-earmark-spreadsheet me-1 text-success"></i> Exportar CSV
+            </a>
+            <button type="button" class="btn-primary-green" data-bs-toggle="modal" data-bs-target="#modalNuevaVenta">
+                <i class="bi bi-plus-lg me-1"></i> Registrar nueva venta
+            </button>
+        </div>
+    </div>
+
+    <div class="kpi-grid-ventas">
+        <div class="kpi-box">
+            <div class="kpi-icon"><i class="bi bi-currency-dollar"></i></div>
+            <div>
+                <div class="small texto-secundario fw-semibold">Ingresos totales</div>
+                <div class="fs-5 fw-bold" style="color: var(--verde-oscuro);">${{ "{:,.2f}".format(total_ingresos) }} MXN</div>
+            </div>
+        </div>
+        <div class="kpi-box">
+            <div class="kpi-icon"><i class="bi bi-receipt"></i></div>
+            <div>
+                <div class="small texto-secundario fw-semibold">Operaciones registradas</div>
+                <div class="fs-5 fw-bold">{{ ventas | length }} venta(s)</div>
+            </div>
+        </div>
+        <div class="kpi-box">
+            <div class="kpi-icon"><i class="bi bi-mortarboard"></i></div>
+            <div>
+                <div class="small texto-secundario fw-semibold">Cursos en catálogo</div>
+                <div class="fs-5 fw-bold">{{ cursos | length }} programa(s)</div>
+            </div>
+        </div>
+    </div>
+
+    <article class="crm-card list-card">
+        <div class="list-toolbar">
+            <div class="small texto-secundario fw-semibold" id="contador-ventas">
+                Mostrando {{ ventas | length }} venta(s) registrada(s)
+            </div>
+            <div class="search-box-cli">
+                <i class="bi bi-search texto-secundario"></i>
+                <input type="search" id="buscar-venta" placeholder="Buscar por alumno, curso o asesor..." oninput="filtrarVentas()">
+            </div>
+        </div>
+
+        <div class="table-wrapper">
+            <table class="clients-table" id="tabla-ventas">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Alumno / Cliente</th>
+                        <th>Curso adquirido</th>
+                        <th>Asesor</th>
+                        <th>Fecha</th>
+                        <th>Descuento</th>
+                        <th class="col-action">Monto cobrado</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for v in ventas %}
+                    <tr class="fila-venta">
+                        <td><span class="fw-bold texto-secundario">#{{ v.id }}</span></td>
+                        <td>
+                            <div class="d-flex flex-column">
+                                <strong>{{ v.cliente }}</strong>
+                                <span class="sub-text">{{ v.numero_alumno }}</span>
+                            </div>
+                        </td>
+                        <td><span class="pill-green">{{ v.curso }}</span></td>
+                        <td>{{ v.vendedor }}</td>
+                        <td><span class="small texto-secundario">{{ v.fecha_venta }}</span></td>
+                        <td><span class="small fw-semibold">{{ v.descuento or 'Sin descuento' }}</span></td>
+                        <td class="col-action">
+                            <strong class="amount-text">${{ "{:,.2f}".format(v.monto or 0) }} MXN</strong>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center py-5 texto-secundario">
+                            No hay ventas registradas todavía. Haz clic en <strong>Registrar nueva venta</strong> para inscribir a un cliente en un curso.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </article>
+</section>
+{% endblock %}
+
+{% block modals %}
+<div class="modal fade" id="modalNuevaVenta" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <form method="POST" action="/ventas/registrar" class="modal-content" style="border-radius: 16px;">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold" style="color: var(--verde-oscuro);">
+                    <i class="bi bi-cash-coin me-2 text-success"></i>Registrar venta e inscripción
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">1. Selecciona el curso *</label>
+                        <select name="curso_id" id="select-curso" class="form-select" required onchange="recalcularTotalVenta()">
+                            <option value="">-- Elige un curso --</option>
+                            {% for cur in cursos %}
+                            <option value="{{ cur.id }}"
+                                    data-afiliado="{{ cur.costo_afiliado or 0 }}"
+                                    data-asociado="{{ cur.costo_asociado or 0 }}"
+                                    data-noasociado="{{ cur.costo_no_asociado or 0 }}"
+                                    data-ccie="{{ cur.costo_ccie or 0 }}">
+                                {{ cur.nombre }} ({{ cur.tipo or 'Curso' }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">2. Asesor que cierra la venta *</label>
+                        <select name="vendedor_id" class="form-select" required>
+                            <option value="">-- Elige un asesor --</option>
+                            {% for vend in vendedores %}
+                            <option value="{{ vend.id }}">{{ vend.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="col-12">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label small fw-bold mb-0">3. Selecciona uno o varios alumnos *</label>
+                            <input type="search" id="filtro-modal-clientes" class="form-control form-control-sm"
+                                   style="max-width: 240px;" placeholder="Filtrar alumno..." oninput="filtrarChecklistClientes()">
+                        </div>
+                        <div class="client-checklist" id="checklist-clientes">
+                            {% for c in clientes %}
+                            <label class="client-check-item">
+                                <div class="d-flex align-items-center gap-2">
+                                    <input type="checkbox" name="cliente_ids" value="{{ c.id }}"
+                                           class="form-check-input chk-cliente"
+                                           data-tipo="{{ c.tipo_cliente or 'No Asociado' }}"
+                                           onchange="recalcularTotalVenta()">
+                                    <span><strong>{{ c.nombre }}</strong> <span class="texto-secundario">({{ c.numero_alumno }})</span></span>
+                                </div>
+                                <span class="pill-green" style="font-size: 0.72rem;">{{ c.tipo_cliente or 'No Asociado' }}</span>
+                            </label>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label small fw-bold">4. Descuento aplicado (opcional)</label>
+                        <input type="text" name="descuento" id="input-descuento" class="form-control"
+                               placeholder="Ej. 10% o 500 (vacío = Sin descuento)" oninput="recalcularTotalVenta()">
+                        <div class="form-text">Usa <strong>%</strong> para porcentaje (ej. <code>15%</code>) o un número para monto fijo (ej. <code>500</code>).</div>
+                    </div>
+
+                    <div class="col-md-6">
+                        <div class="p-3 rounded-3 h-100 d-flex flex-column justify-content-center"
+                             style="background-color: var(--verde-pastel); border: 1px solid var(--verde-claro);">
+                            <div class="small fw-semibold texto-secundario">Total estimado a cobrar:</div>
+                            <div class="fs-4 fw-bold" style="color: var(--verde-principal);" id="preview-total">$0.00 MXN</div>
+                            <div class="small texto-secundario" id="preview-detalle">Selecciona un curso y al menos un alumno</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn-primary-green">
+                    <i class="bi bi-check2-circle me-1"></i> Confirmar e inscribir
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    function filtrarVentas() {
+        const q = document.getElementById('buscar-venta').value.trim().toLowerCase();
+        const filas = document.querySelectorAll('#tabla-ventas tbody tr.fila-venta');
+        let visibles = 0;
+        filas.forEach(f => {
+            const ok = f.innerText.toLowerCase().includes(q);
+            f.style.display = ok ? '' : 'none';
+            if (ok) visibles++;
+        });
+        document.getElementById('contador-ventas').textContent = `Mostrando ${visibles} venta(s)`;
+    }
+
+    function filtrarChecklistClientes() {
+        const q = document.getElementById('filtro-modal-clientes').value.trim().toLowerCase();
+        document.querySelectorAll('#checklist-clientes .client-check-item').forEach(item => {
+            item.style.display = item.innerText.toLowerCase().includes(q) ? 'flex' : 'none';
+        });
+    }
+
+    function calcularPrecioConDescuento(base, descRaw) {
+        let final = Number(base || 0);
+        const txt = (descRaw || '').trim().toLowerCase();
+        if (txt && txt !== 'sin descuento') {
+            const num = parseFloat(txt.replace(/[^\d.]/g, ''));
+            if (!isNaN(num)) {
+                if (txt.includes('%')) {
+                    final = (final * (100 - num)) / 100;
+                } else {
+                    final = final >= num ? final - num : 0;
+                }
+            }
+        }
+        return Math.max(0, final);
+    }
+
+    function recalcularTotalVenta() {
+        const selCurso = document.getElementById('select-curso');
+        const opt = selCurso.options[selCurso.selectedIndex];
+        const desc = document.getElementById('input-descuento').value;
+        const seleccionados = document.querySelectorAll('.chk-cliente:checked');
+
+        if (!opt || !opt.value || seleccionados.length === 0) {
+            document.getElementById('preview-total').textContent = '$0.00 MXN';
+            document.getElementById('preview-detalle').textContent = 'Selecciona un curso y al menos un alumno';
+            return;
+        }
+
+        const tarifas = {
+            'Afiliado': parseFloat(opt.dataset.afiliado || 0),
+            'Asociado': parseFloat(opt.dataset.asociado || 0),
+            'No Asociado': parseFloat(opt.dataset.noasociado || 0),
+            'CCIE': parseFloat(opt.dataset.ccie || 0)
+        };
+
+        let suma = 0;
+        seleccionados.forEach(chk => {
+            const tipo = chk.dataset.tipo || 'No Asociado';
+            const base = tarifas[tipo] !== undefined ? tarifas[tipo] : tarifas['No Asociado'];
+            suma += calcularPrecioConDescuento(base, desc);
+        });
+
+        document.getElementById('preview-total').textContent =
+            '$' + suma.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' MXN';
+        document.getElementById('preview-detalle').textContent =
+            `${seleccionados.length} alumno(s) seleccionado(s) · Tarifa aplicada según tipo de cliente`;
+    }
+</script>
+{% endblock %}

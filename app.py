@@ -20,6 +20,7 @@ from services.clientes_service import ClientesService
 from services.cursos_service import CursosService
 from services.usuarios_service import UsuariosService
 from services.dashboard_service import DashboardService
+from services.ventas_service import VentasService
 
 app = Flask(__name__)
 # Clave secreta necesaria en Flask para proteger la sesión del usuario y poder mostrar mensajes flash
@@ -54,6 +55,7 @@ clientes_service = ClientesService(db)
 cursos_service = CursosService(db)
 usuarios_service = UsuariosService(db)
 dashboard_service = DashboardService(db)
+ventas_service = VentasService(db)
 
 
 # ==================== LOGIN Y SESIÓN ====================
@@ -368,6 +370,84 @@ def eliminar_cliente(numero_alumno):
 
     return redirect(url_for("clientes"))
 
+# ==================== SECCIÓN DE VENTAS (VISTA DE ADMINISTRADOR) ====================
+@app.route("/ventas")
+def ventas():
+    if "user" not in session:
+        return redirect(url_for("login"))
+
+    if session["user"]["perfil"] != "administrador":
+        return redirect(url_for("inicio"))
+
+    lista_ventas = ventas_service.obtener_ventas()
+    lista_clientes = clientes_service.obtener_todos_clientes_basico()
+    lista_cursos = cursos_service.obtener_cursos()
+    vendedores = usuarios_service.obtener_vendedores()
+
+    total_ingresos = sum(float(v.get("monto") or 0) for v in lista_ventas)
+
+    return render_template(
+        "ventas.html",
+        user=session["user"],
+        ventas=lista_ventas,
+        clientes=lista_clientes,
+        cursos=lista_cursos,
+        vendedores=vendedores,
+        total_ingresos=total_ingresos
+    )
+
+
+@app.route("/ventas/registrar", methods=["POST"])
+def registrar_venta():
+    if "user" not in session or session["user"]["perfil"] != "administrador":
+        return redirect(url_for("login"))
+
+    try:
+        cliente_ids_raw = request.form.getlist("cliente_ids")
+        cliente_ids = [int(cid) for cid in cliente_ids_raw if cid.isdigit()]
+        curso_id = int(request.form.get("curso_id") or 0)
+        vendedor_id = int(request.form.get("vendedor_id") or 0)
+        descuento = request.form.get("descuento", "").strip()
+
+        total_cobrado = ventas_service.registrar_ventas(
+            cliente_ids=cliente_ids,
+            curso_id=curso_id,
+            vendedor_id=vendedor_id,
+            descuento_aplicado=descuento,
+            clientes_service=clientes_service,
+            cursos_service=cursos_service
+        )
+
+        flash(
+            f"Venta registrada exitosamente ({len(cliente_ids)} alumno(s)). Total cobrado: ${total_cobrado:,.2f} MXN.",
+            "success"
+        )
+    except ValueError as ve:
+        flash(str(ve), "danger")
+    except Exception as e:
+        flash(f"Error al registrar la venta: {e}", "danger")
+
+    return redirect(url_for("ventas"))
+
+
+@app.route("/ventas/exportar")
+def exportar_ventas():
+    if "user" not in session or session["user"]["perfil"] != "administrador":
+        return redirect(url_for("login"))
+
+    import tempfile
+    from flask import send_file
+
+    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".csv")
+    tmp.close()
+    ventas_service.exportar_ventas_csv(tmp.name)
+
+    return send_file(
+        tmp.name,
+        as_attachment=True,
+        download_name=f"ventas_ccie_{datetime.now().strftime('%Y%m%d_%H%M')}.csv",
+        mimetype="text/csv"
+    )
 
 # ==================== SECCIÓN DE CURSOS (VISTA DE ADMINISTRADOR) ====================
 @app.route("/cursos")
