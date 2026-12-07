@@ -1,0 +1,282 @@
+{# Plantilla de control de facturación CFDI 4.0 (solicitudes, timbrado PDF/XML y envío al cliente); hereda de base.html #}
+{% extends "base.html" %}
+{% block title %}Facturación CFDI - CRM CCIE{% endblock %}
+
+{% block content %}
+<!-- Alertas flash del servidor (variables Jinja: messages, category, msg) -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, msg in messages %}
+            <div class="alert alert-{{ category if category in ['success', 'danger', 'warning'] else 'info' }} alert-dismissible fade show py-2 mb-3">
+                {{ msg }}
+                <!-- data-bs-dismiss="alert": cierra el mensaje flash -->
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+{% endwith %}
+
+<!-- Cabecera del módulo y botón para abrir el modal de nueva solicitud de factura -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <h2 class="fw-bold mb-0 fs-4 text-dark">
+            <i class="bi bi-receipt-cutoff text-success me-2"></i>Control de Facturación (CFDI 4.0)
+        </h2>
+        <p class="text-muted small mb-0">Gestiona datos fiscales de ventas, carga archivos PDF/XML y envíalos al cliente.</p>
+    </div>
+    <!-- data-bs-toggle y data-bs-target disparan #modalSolicitarFactura -->
+    <button type="button" class="btn btn-success fw-semibold" data-bs-toggle="modal" data-bs-target="#modalSolicitarFactura">
+        <i class="bi bi-plus-circle me-1"></i> Nueva Solicitud de Factura
+    </button>
+</div>
+
+<!-- Tarjeta contenedora de la bandeja de facturas -->
+<div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+    <div class="card-header bg-white py-3">
+        <!-- Contador total usando la variable Jinja `facturas` -->
+        <span class="fw-bold text-dark">Bandeja de Facturas ({{ facturas|length }})</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light small text-muted">
+                <tr>
+                    <!-- Columnas de la tabla de facturación: -->
+                    <th>Cliente / Razón Social</th> <!-- Columna 1: razón social fiscal y nombre/correo del cliente -->
+                    <th>RFC / CP / Uso CFDI</th>    <!-- Columna 2: RFC, código postal, régimen fiscal y clave de uso CFDI -->
+                    <th>Curso / Monto</th>          <!-- Columna 3: curso facturado y monto de la venta en MXN -->
+                    <th>Estatus</th>                <!-- Columna 4: estado SAT (Timbrada/Cancelada/Solicitada) e indicador de envío -->
+                    <th>Archivos</th>               <!-- Columna 5: enlaces de descarga de archivos PDF y XML cargados -->
+                    <th class="text-end">Acciones</th> <!-- Columna 6: cargar comprobante CFDI y enviar por correo -->
+                </tr>
+            </thead>
+            <tbody>
+                {# Itera cada solicitud/factura `f` de la lista Jinja `facturas` #}
+                {% for f in facturas %}
+                <tr>
+                    <td>
+                        <!-- Razón social fiscal (f.razon_social), nombre del alumno (f.cliente_nombre) y correo (f.cliente_correo) -->
+                        <div class="fw-bold text-dark">{{ f.razon_social }}</div>
+                        <small class="text-muted">{{ f.cliente_nombre }} · {{ f.cliente_correo or 'Sin correo' }}</small>
+                    </td>
+                    <td class="small">
+                        <!-- Datos fiscales SAT: RFC (f.rfc), código postal (f.codigo_postal), régimen (f.regimen_fiscal) y uso (f.uso_cfdi) -->
+                        <div class="fw-semibold font-monospace">{{ f.rfc }} (CP: {{ f.codigo_postal }})</div>
+                        <div class="text-muted">{{ f.regimen_fiscal }} · {{ f.uso_cfdi }}</div>
+                    </td>
+                    <td>
+                        <!-- Nombre del curso vendido (f.curso_nombre) y monto cobrado (f.monto) -->
+                        <div class="fw-semibold">{{ f.curso_nombre }}</div>
+                        <span class="text-success fw-bold">${{ "{:,.2f}".format(f.monto or 0) }} MXN</span>
+                    </td>
+                    <td>
+                        <!-- Estatus actual del CFDI (f.estatus) e indicador de envío al cliente (f.enviada_cliente) -->
+                        {% if f.estatus == 'Timbrada' %}
+                        <span class="badge bg-success">Timbrada</span>
+                        {% elif f.estatus == 'Cancelada' %}
+                        <span class="badge bg-danger">Cancelada</span>
+                        {% else %}
+                        <span class="badge bg-warning text-dark">Solicitada</span>
+                        {% endif %}
+                        {% if f.enviada_cliente %}
+                        <div class="small text-success mt-1"><i class="bi bi-check2-circle"></i> Enviada</div>
+                        {% endif %}
+                    </td>
+                    <td class="small">
+                        <!-- Enlaces directos a los comprobantes almacenados en static/uploads/facturas/ (f.archivo_pdf, f.archivo_xml) -->
+                        {% if f.archivo_pdf %}
+                        <a href="{{ url_for('static', filename='uploads/facturas/' ~ f.archivo_pdf) }}" target="_blank" class="badge bg-danger-subtle text-danger text-decoration-none">PDF</a>
+                        {% endif %}
+                        {% if f.archivo_xml %}
+                        <a href="{{ url_for('static', filename='uploads/facturas/' ~ f.archivo_xml) }}" target="_blank" class="badge bg-primary-subtle text-primary text-decoration-none">XML</a>
+                        {% endif %}
+                        {% if not f.archivo_pdf and not f.archivo_xml %}
+                        <span class="text-muted">Sin archivos</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        <div class="d-inline-flex gap-1">
+                            <!-- Atributos data-*: id de factura, razón social y UUID actual para precargar el modal #modalTimbrarFactura -->
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-primary"
+                                    data-id="{{ f.id }}"
+                                    data-razon="{{ f.razon_social }}"
+                                    data-uuid="{{ f.folio_fiscal_uuid or '' }}"
+                                    onclick="abrirModalTimbrar(this)">
+                                <i class="bi bi-upload"></i> Cargar CFDI
+                            </button>
+                            {% if f.archivo_pdf %}
+                            <!-- Formulario POST para enviar el PDF y XML de la factura al correo del cliente -->
+                            <form method="POST" action="/facturacion/enviar/{{ f.id }}" class="d-inline">
+                                <button type="submit" class="btn btn-sm btn-success" title="Enviar PDF y XML por correo">
+                                    <i class="bi bi-send"></i> Enviar
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="text-center py-5 text-muted">
+                        No hay facturas solicitadas aún.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<!-- Modal para registrar una nueva solicitud de factura a partir de una venta -->
+<div class="modal fade" id="modalSolicitarFactura" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light">
+                <h5 class="modal-title fw-bold"><i class="bi bi-receipt text-success me-2"></i>Registrar Solicitud de Factura</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <!-- Formulario POST hacia /facturacion/solicitar -->
+            <form method="POST" action="/facturacion/solicitar">
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Venta / Inscripción a facturar:*</label>
+                        <!-- Select obligatorio: ID de la venta facturable (lista Jinja `ventas_facturables`); dispara cargarDatosFiscalesCliente() -->
+                        <select name="venta_id" id="fac-venta-id" class="form-select" required onchange="cargarDatosFiscalesCliente()">
+                            <option value="">Selecciona una venta...</option>
+                            {% for v in ventas_facturables %}
+                            <!-- Atributos data-*: datos fiscales previos del cliente `v` (rfc, razon, regimen, cp, uso) para autocompletar -->
+                            <option value="{{ v.venta_id }}"
+                                    data-rfc="{{ v.rfc or '' }}"
+                                    data-razon="{{ v.razon_social or v.cliente_nombre }}"
+                                    data-regimen="{{ v.regimen_fiscal or '' }}"
+                                    data-cp="{{ v.codigo_postal or '' }}"
+                                    data-uso="{{ v.uso_cfdi or 'G03 - Gastos en general' }}">
+                                {{ v.cliente_nombre }} · {{ v.curso_nombre }} (${{ "{:,.2f}".format(v.monto or 0) }}) - {{ v.fecha_fmt }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">RFC:*</label>
+                            <!-- Input obligatorio: Registro Federal de Contribuyentes del receptor (máximo 13 caracteres) -->
+                            <input type="text" name="rfc" id="fac-rfc" class="form-control text-uppercase" required maxlength="13" placeholder="XAXX010101000">
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label small fw-semibold">Razón Social (sin régimen societario):*</label>
+                            <!-- Input obligatorio: nombre o razón social en mayúsculas conforme a Constancia de Situación Fiscal -->
+                            <input type="text" name="razon_social" id="fac-razon" class="form-control text-uppercase" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Régimen Fiscal:*</label>
+                            <!-- Select obligatorio: clave y descripción del régimen fiscal del receptor ante el SAT -->
+                            <select name="regimen_fiscal" id="fac-regimen" class="form-select" required>
+                                <option value="612 - Personas Físicas con Actividades Empresariales y Profesionales">612 - Personas Físicas Act. Empresariales</option>
+                                <option value="626 - Régimen Simplificado de Confianza (RESICO)">626 - RESICO</option>
+                                <option value="601 - General de Ley Personas Morales">601 - General de Ley Personas Morales</option>
+                                <option value="605 - Sueldos y Salarios e Ingresos Asimilados">605 - Sueldos y Salarios</option>
+                                <option value="616 - Sin obligaciones fiscales">616 - Sin obligaciones fiscales</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Código Postal:*</label>
+                            <!-- Input obligatorio: código postal del domicilio fiscal (5 dígitos) -->
+                            <input type="text" name="codigo_postal" id="fac-cp" class="form-control" required maxlength="5" placeholder="01000">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Uso de CFDI:*</label>
+                            <!-- Select: clave del uso que el receptor dará al comprobante CFDI 4.0 -->
+                            <select name="uso_cfdi" id="fac-uso" class="form-select">
+                                <option value="G03 - Gastos en general">G03 - Gastos en general</option>
+                                <option value="D04 - Donativos">D04 - Donativos</option>
+                                <option value="S01 - Sin efectos fiscales">S01 - Sin efectos fiscales</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">Guardar Solicitud</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para subir los archivos timbrados (PDF/XML) y el UUID de una factura solicitada -->
+<div class="modal fade" id="modalTimbrarFactura" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0">Subir Comprobante CFDI</h5>
+                    <!-- Razón social de la factura seleccionada (llenada por JS) -->
+                    <small class="text-muted" id="tim-razon">-</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <!-- Formulario multipart POST (action asignada dinámicamente a /facturacion/timbrar/<id>) -->
+            <form method="POST" id="formTimbrarFactura" action="" enctype="multipart/form-data">
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Folio Fiscal (UUID SAT):</label>
+                        <!-- Input de texto: UUID de 36 caracteres del timbre fiscal del SAT -->
+                        <input type="text" name="folio_fiscal_uuid" id="tim-uuid" class="form-control font-monospace" placeholder="XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Archivo PDF de la Factura:*</label>
+                        <!-- Input de archivo obligatorio: representación impresa en PDF del CFDI -->
+                        <input type="file" name="archivo_pdf" accept=".pdf" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Archivo XML del SAT:</label>
+                        <!-- Input de archivo opcional: comprobante XML timbrado por el SAT -->
+                        <input type="file" name="archivo_xml" accept=".xml" class="form-control">
+                    </div>
+                    <div class="form-check form-switch p-3 bg-light rounded-3 border">
+                        <!-- Interruptor booleano (value="1"): envía automáticamente PDF y XML al correo del cliente al guardar -->
+                        <input class="form-check-input ms-0 me-2" type="checkbox" name="enviar_ahora" value="1" id="chkEnviarFacturaAhora" checked>
+                        <label class="form-check-label fw-semibold small" for="chkEnviarFacturaAhora">
+                            Enviar PDF y XML por correo al cliente al guardar
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Guardar y Timbrar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Instancia Bootstrap del modal de carga de comprobante CFDI
+    const modalTimbrar = new bootstrap.Modal(document.getElementById('modalTimbrarFactura'));
+
+    // Rellena los campos fiscales del formulario #modalSolicitarFactura desde los atributos data-* de la venta elegida
+    function cargarDatosFiscalesCliente() {
+        const sel = document.getElementById('fac-venta-id');
+        const opt = sel.options[sel.selectedIndex];
+        if (!opt || !opt.value) return;
+        document.getElementById('fac-rfc').value = opt.dataset.rfc || '';
+        document.getElementById('fac-razon').value = opt.dataset.razon || '';
+        document.getElementById('fac-cp').value = opt.dataset.cp || '';
+        if (opt.dataset.regimen) document.getElementById('fac-regimen').value = opt.dataset.regimen;
+        if (opt.dataset.uso) document.getElementById('fac-uso').value = opt.dataset.uso;
+    }
+
+    // Configura la ruta de envío, razón social y UUID previo del modal #modalTimbrarFactura usando los data-* del botón
+    function abrirModalTimbrar(btn) {
+        document.getElementById('formTimbrarFactura').action = `/facturacion/timbrar/${btn.dataset.id}`;
+        document.getElementById('tim-razon').textContent = btn.dataset.razon;
+        document.getElementById('tim-uuid').value = btn.dataset.uuid || '';
+        modalTimbrar.show();
+    }
+</script>
+{% endblock %}

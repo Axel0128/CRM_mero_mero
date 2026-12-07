@@ -4,36 +4,42 @@ Credenciales de BD, paleta de colores y constantes del dominio.
 """
 
 # ==================== CREDENCIALES DE BASE DE DATOS ====================
+# Clave secreta global de respaldo usada para firmar sesiones/cookies en Flask
 SECRET_KEY = 'ccie_ampi_crm_secret_key_dev_2026'
 
+# Parámetros de conexión al servidor de base de datos MySQL/MariaDB
 DB_CONFIG = {
-    'host': 'localhost',
-    'user': 'root',
-    'password': '',
-    'database': 'crm_ccie'
+    'host': 'localhost',       # Dirección IP o nombre del host del servidor MySQL
+    'user': 'root',            # Usuario de acceso a la base de datos
+    'password': '',            # Contraseña del usuario de base de datos
+    'database': 'crm_ccie'     # Nombre del esquema/base de datos del CRM
 }
 
 # ==================== CONFIGURACIÓN DE COLORES ====================
+# Paleta corporativa de colores (en hexadecimal) utilizada en la interfaz Tkinter y temas visuales
 COLORS = {
-    'primary': '#1B5E20',
-    'secondary': '#2E7D32',
-    'accent': '#4CAF50',
-    'light': '#E8F5E9',
-    'background': '#F5F5F5',
-    'white': '#FFFFFF',
-    'text_dark': '#1A1A1A',
-    'text_light': '#FFFFFF',
-    'success': '#2E7D32',
-    'danger': '#C62828',
-    'warning': '#F57F17',
-    'gold': '#C9A96E'
+    'primary': '#1B5E20',      # Verde institucional oscuro (color principal de encabezados y botones)
+    'secondary': '#2E7D32',    # Verde medio (hover, botones secundarios y barras)
+    'accent': '#4CAF50',       # Verde brillante para acentos y estados positivos
+    'light': '#E8F5E9',        # Verde muy claro para fondos suaves y contenedores
+    'background': '#F5F5F5',   # Gris claro para el fondo general de ventanas y formularios
+    'white': '#FFFFFF',        # Blanco puro para tarjetas y campos de entrada
+    'text_dark': '#1A1A1A',    # Negro/gris muy oscuro para texto principal legible
+    'text_light': '#FFFFFF',   # Blanco para texto sobre fondos oscuros o botones primarios
+    'success': '#2E7D32',      # Color semántico para mensajes o indicadores de éxito
+    'danger': '#C62828',       # Rojo para alertas críticas, errores o acciones destructivas
+    'warning': '#F57F17',      # Ámbar/naranja para advertencias y pendientes
+    'gold': '#C9A96E'          # Dorado corporativo para subtítulos, metas y distintivos
 }
 
 # ==================== CATÁLOGOS Y CONSTANTES GLOBALES ====================
+# Clasificación comercial del prospecto/cliente; determina la tarifa aplicada en cursos
 TIPOS_PROSPECTO = ['Afiliado', 'Asociado', 'No Asociado', 'CCIE']
 
+# Etapas secuenciales del embudo de ventas (pipeline) para un prospecto
 ESTADOS_PROSPECTO = ['Nuevo', 'Contactado', 'En seguimiento', 'Negociación', 'Cerrado']
 
+# Niveles de experiencia inmobiliaria capturados en el campo grado_estudios de prospectos
 OPCIONES_EXPERIENCIA = [
     'Sin experiencia',
     'Principiante 1-5 años',
@@ -41,6 +47,7 @@ OPCIONES_EXPERIENCIA = [
     'Avanzado +10 años'
 ]
 
+# Catálogo de escolaridad académica utilizado al editar la ficha detallada de clientes
 GRADOS_ESTUDIOS_CLIENTE = [
     'Primaria',
     'Secundaria',
@@ -51,6 +58,7 @@ GRADOS_ESTUDIOS_CLIENTE = [
     'Otro'
 ]
 
+# Catálogo de acciones disponibles para programar la próxima actividad de seguimiento comercial
 ACCIONES_SEGUIMIENTO = [
     'Llamar',
     'WhatsApp',
@@ -59,23 +67,28 @@ ACCIONES_SEGUIMIENTO = [
     'Enviar información',
     'Enviar cotización',
     'Dar seguimiento',
-    'Sin acción pendiente (Finalizado)'
+    'Sin acción pendiente (Finalizado)'  # Cierra el recordatorio dejando sin acción futura
 ]
 
+# Criterios de calificación (Lead Scoring) como tuplas (etiqueta descriptiva, puntaje otorgado)
 OPCIONES_SCORING = [
-    ("Tiene presupuesto: +20", 20),
-    ("Solicitó cotización: +25", 25),
-    ("Respondió WhatsApp: +10", 10),
-    ("Tiene necesidad inmediata: +20", 20),
-    ("Visitó página de producto: +10", 10)
+    ("Tiene presupuesto: +20", 20),           # El prospecto confirmó contar con presupuesto
+    ("Solicitó cotización: +25", 25),         # Pidió cotización formal de un curso/servicio
+    ("Respondió WhatsApp: +10", 10),          # Mostró interacción activa por WhatsApp
+    ("Tiene necesidad inmediata: +20", 20),   # Requiere capacitación o certificación a corto plazo
+    ("Visitó página de producto: +10", 10)    # Consultó el sitio o ficha informativa del curso
 ]
 
+# Tipos o modalidades académicas permitidas al dar de alta un curso en el catálogo
 TIPOS_CURSO = ['Curso', 'Diplomado', 'Taller', 'Certificación', 'Seminario']
 
+# Opciones predefinidas de descuento aplicables al registrar una venta
 DESCUENTOS_DISPONIBLES = ['Sin descuento', '10%', '15%', '20%', '25%', '30%', '50%', '100%']
 
+# Roles de acceso permitidos en la tabla usuarios (controlan permisos en web y escritorio)
 PERFILES_USUARIO = ['administrador', 'directivo', 'asesor']
 
+# Diccionario de regiones AMPI (clave: número y nombre de región; valor: lista de secciones/ciudades)
 SECCIONES_AMPI = {
     "1 - BAJA CALIFORNIA": [
         "ENSENADA", "MEXICALI", "PLAYAS DEL ROSARITO", "SAN FELIPE BAJA CALIFORNIA",
@@ -144,5 +157,16 @@ SECCIONES_AMPI = {
         "CANCÚN", "CARIBE MAYA - CHETUMAL", "COZUMEL", "MÉRIDA", "PLAYA DEL CARMEN",
         "PUERTO MORELOS", "TULUM", "BACALAR"
     ]
+
+    
+}
+
+# Configuración del servidor SMTP saliente para envío de constancias y facturas por correo electrónico
+SMTP_CONFIG = {
+    "host": "smtp.gmail.com",                    # Servidor SMTP del proveedor de correo
+    "port": 587,                                 # Puerto TLS/STARTTLS estándar para envío autenticado
+    "user": "tu_correo@ccievirtual.org",         # Cuenta de correo remitente
+    "password": "tu_contraseña_de_aplicacion",   # Contraseña de aplicación o token SMTP
+    "from_name": "CCIE - Centro de Capacitación" # Nombre visible del remitente en los correos
 }
 

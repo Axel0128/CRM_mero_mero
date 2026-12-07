@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Título dinámico de la pestaña; cada plantilla hija puede sobrescribir el bloque title -->
     <title>{% block title %}CRM Inmobiliario CCIE{% endblock %}</title>
     <!-- Bootstrap 5 y Bootstrap Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -10,21 +11,22 @@
     <style>
         /* ==================== PALETA DE COLORES OFICIAL DEL CRM ==================== */
         :root {
-            --verde-oscuro: #103B32;
-            --verde-secundario: #20574B;
-            --verde-salvia: #649474;
-            --verde-principal: #086B0C;
-            --verde-claro: #D9F5CE;
-            --verde-pastel: #E7F3E7;
-            --blanco: #FFFFFF;
-            --gris-fondo: #F5F6FA;
-            --gris-bordes: #DFE3E8;
-            --gris-secundario: #62676D;
-            --negro-suave: #11151C;
-            --rojo: #DC2626;
-            --rojo-pastel: #FCE2E2;
+            --verde-oscuro: #103B32;       /* Color base del menú lateral y encabezados oscuros */
+            --verde-secundario: #20574B;   /* Tono medio para degradados, etiquetas y hover secundario */
+            --verde-salvia: #649474;       /* Color de acento para elementos activos, avatares y bordes enfocados */
+            --verde-principal: #086B0C;    /* Color primario para botones de acción y cifras KPI */
+            --verde-claro: #D9F5CE;        /* Fondo suave para insignias y estados positivos */
+            --verde-pastel: #E7F3E7;       /* Fondo muy claro para cabeceras de tabla, hover y tarjetas */
+            --blanco: #FFFFFF;             /* Fondo de tarjetas, barra inferior y texto sobre fondos oscuros */
+            --gris-fondo: #F5F6FA;         /* Fondo general del área de trabajo */
+            --gris-bordes: #DFE3E8;        /* Color estándar para divisores y bordes de tarjetas/inputs */
+            --gris-secundario: #62676D;    /* Texto descriptivo, subtítulos y etiquetas secundarias */
+            --negro-suave: #11151C;        /* Color principal de lectura para títulos y contenido */
+            --rojo: #DC2626;               /* Color de alerta, errores y acciones de eliminación */
+            --rojo-pastel: #FCE2E2;        /* Fondo suave para alertas de error y botones destructivos */
         }
 
+        /* Tipografía, fondo general y color base del cuerpo de la aplicación */
         body {
             background-color: var(--gris-fondo);
             color: var(--negro-suave);
@@ -33,47 +35,128 @@
         }
 
         /* ==================== MENÚ LATERAL IZQUIERDO ==================== */
+        /* Contenedor principal de la barra lateral fija a la izquierda */
         .sidebar-ccie {
             width: 245px;
             height: 100vh;
             background: linear-gradient(180deg, #0D332B 0%, var(--verde-oscuro) 60%, #0B2B24 100%);
             flex-shrink: 0;
             border-right: 1px solid rgba(255, 255, 255, 0.06);
+            transition: width 0.2s ease;
         }
 
+        /* Estado colapsado del menú lateral (solo muestra íconos) */
+        .sidebar-ccie.collapsed {
+            width: 76px;
+        }
+
+        /* Elementos de texto ocultos cuando la barra lateral está contraída */
+        .sidebar-ccie.collapsed .sidebar-hide-collapsed {
+            display: none !important;
+        }
+
+        /* Centra los íconos de navegación y el botón de salida cuando la barra está contraída */
+        .sidebar-ccie.collapsed .nav-link,
+        .sidebar-ccie.collapsed .btn-cerrar-sesion {
+            justify-content: center;
+            padding-left: 0;
+            padding-right: 0;
+        }
+        /* Centra el avatar del usuario en la tarjeta inferior al contraer la barra */
+        .sidebar-ccie.collapsed .sidebar-user-card {
+            justify-content: center;
+            padding: 8px 4px;
+        }
+
+        /* Encabezado superior del menú lateral donde va el logotipo y el botón de colapso */
         .sidebar-brand {
-            padding: 18px 18px 16px 18px;
+            padding: 18px 16px 16px 16px;
             border-bottom: 1px solid rgba(255, 255, 255, 0.08);
         }
 
+        /* Enlaces de navegación de módulos dentro del menú lateral */
         .sidebar-ccie .nav-link {
             color: rgba(255, 255, 255, 0.85);
             border-radius: 10px;
-            padding: 10px 14px;
+            padding: 8px 12px;
             font-weight: 500;
-            font-size: 0.93rem;
+            font-size: 0.90rem;
             display: flex;
             align-items: center;
-            gap: 11px;
+            gap: 10px;
             text-decoration: none;
             transition: all 0.15s ease;
         }
 
+        /* Tamaño y opacidad de los íconos dentro de cada enlace del menú */
         .sidebar-ccie .nav-link i {
             font-size: 1.08rem;
             opacity: 0.9;
         }
 
+        /* Resaltado al pasar el cursor sobre un enlace del menú */
         .sidebar-ccie .nav-link:hover {
             background-color: rgba(100, 148, 116, 0.25);
             color: var(--blanco);
         }
 
+        /* Estilo visual de la ruta actualmente activa */
         .sidebar-ccie .nav-link.active {
             background-color: var(--verde-salvia);
             color: var(--blanco);
             font-weight: 600;
             box-shadow: 0 3px 10px rgba(0, 0, 0, 0.15);
+        }
+
+        /* Botón de cabecera de cada grupo colapsable (Comercial, Operación, Administración) */
+        .sidebar-group-btn {
+            width: 100%;
+            background: transparent;
+            border: none;
+            color: rgba(255, 255, 255, 0.55);
+            font-size: 0.70rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            padding: 9px 12px 5px 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+            transition: color 0.15s ease;
+        }
+
+        .sidebar-group-btn:hover {
+            color: #FFFFFF;
+        }
+
+        /* Flecha indicadora de despliegue del grupo del menú */
+        .sidebar-group-btn .chevron-icon {
+            transition: transform 0.2s ease;
+            font-size: 0.75rem;
+        }
+
+        /* Gira la flecha cuando el grupo del menú está contraído */
+        .sidebar-group-btn[aria-expanded="false"] .chevron-icon {
+            transform: rotate(-90deg);
+        }
+
+        /* Barra de desplazamiento personalizada para la lista de módulos del menú */
+        .sidebar-nav-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+
+        .sidebar-nav-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .sidebar-nav-scroll::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.18);
+            border-radius: 10px;
+        }
+
+        .sidebar-nav-scroll::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.35);
         }
 
         /* Tarjeta inferior del usuario dentro del menú lateral */
@@ -84,6 +167,7 @@
             padding: 10px 12px;
         }
 
+        /* Contenedor circular para foto o iniciales del usuario autenticado */
         .avatar-iniciales {
             width: 38px;
             height: 38px;
@@ -100,12 +184,14 @@
             overflow: hidden;
         }
 
+        /* Ajuste de recorte para la fotografía de perfil dentro del avatar */
         .avatar-iniciales img {
             width: 100%;
             height: 100%;
             object-fit: cover;
         }
 
+        /* Botón inferior para finalizar la sesión actual */
         .btn-cerrar-sesion {
             background-color: rgba(0, 0, 0, 0.18);
             border: 1px solid rgba(255, 255, 255, 0.12);
@@ -122,6 +208,7 @@
             transition: all 0.15s ease;
         }
 
+        /* Cambio a rojo al pasar el cursor sobre Cerrar sesión */
         .btn-cerrar-sesion:hover {
             background-color: rgba(220, 38, 38, 0.85);
             border-color: rgba(220, 38, 38, 0.9);
@@ -129,6 +216,7 @@
         }
 
         /* ==================== BARRA DE ESTADO INFERIOR EXPANDIDA ==================== */
+        /* Pie de página fijo con métricas rápidas de la sesión */
         .status-footer {
             background-color: var(--blanco);
             border-top: 1px solid var(--gris-bordes);
@@ -136,6 +224,7 @@
             flex-shrink: 0;
         }
 
+        /* Columna individual de dato dentro de la barra de estado */
         .status-item {
             flex: 1;
             padding: 0 18px;
@@ -151,12 +240,14 @@
             padding-right: 0;
         }
 
+        /* Etiqueta descriptiva superior de cada campo en la barra inferior */
         .status-label {
             font-size: 0.74rem;
             color: var(--gris-secundario);
             margin-bottom: 1px;
         }
 
+        /* Valor mostrado en la barra inferior (con ancho numérico tabular para el reloj) */
         .status-value {
             font-size: 0.88rem;
             font-weight: 700;
@@ -164,6 +255,7 @@
             font-variant-numeric: tabular-nums;
         }
 
+        /* Indicador circular verde de conexión activa */
         .punto-en-linea {
             width: 8px;
             height: 8px;
@@ -174,6 +266,7 @@
             box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
         }
 
+        /* Clase utilitaria reutilizable para textos secundarios en plantillas hijas */
         .texto-secundario {
             color: var(--gris-secundario);
         }
@@ -183,95 +276,151 @@
 </head>
 <body>
 
+{# Cálculo de iniciales del usuario autenticado (`user.nombre`) para usarlas cuando no hay foto de perfil #}
 {% set partes = user.nombre.split() %}
 {% if partes|length > 1 %}
+{# Si tiene nombre y apellido, toma la primera letra de las dos primeras palabras #}
 {% set iniciales = (partes[0][0] ~ partes[1][0])|upper %}
 {% else %}
+{# Si solo es una palabra, toma las primeras dos letras en mayúsculas #}
 {% set iniciales = user.nombre[:2]|upper %}
 {% endif %}
 
+<!-- Contenedor raíz de pantalla completa: menú lateral a la izquierda + área principal a la derecha -->
 <div class="d-flex vh-100 overflow-hidden">
 
     <!-- ==================== 1. MENÚ LATERAL IZQUIERDO ==================== -->
     <aside class="sidebar-ccie text-white d-flex flex-column">
 
-        <!-- Encabezado con el cubo isométrico de CCIE sin fondo + título -->
-        <div class="sidebar-brand d-flex align-items-center gap-3">
-            <svg width="38" height="38" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink: 0;">
-                <polygon points="24,3 44,14.5 24,26 4,14.5" fill="#18A066"/>
-                <polygon points="4,14.5 24,26 24,45 4,33.5" fill="#0B6148"/>
-                <polygon points="24,26 44,37.5 24,45" fill="#23B876"/>
-            </svg>
-            <div class="lh-sm">
-                <div class="fw-bold text-white" style="font-size: 1.05rem; letter-spacing: 0.3px;">CRM</div>
-                <div style="font-size: 0.78rem; color: rgba(255, 255, 255, 0.70);">Inmobiliario CCIE</div>
+        <!-- Encabezado con logotipo CCIE y botón para colapsar/expandir menú -->
+        <div class="sidebar-brand d-flex align-items-center justify-content-between gap-2">
+            <div class="d-flex align-items-center gap-3 overflow-hidden">
+                <!-- Isotipo vectorial del CRM -->
+                <svg width="36" height="36" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink: 0;">
+                    <polygon points="24,3 44,14.5 24,26 4,14.5" fill="#18A066"/>
+                    <polygon points="4,14.5 24,26 24,45 4,33.5" fill="#0B6148"/>
+                    <polygon points="24,26 44,37.5 24,45" fill="#23B876"/>
+                </svg>
+                <!-- Nombre del sistema (se oculta al colapsar el sidebar) -->
+                <div class="lh-sm sidebar-hide-collapsed">
+                    <div class="fw-bold text-white" style="font-size: 1.05rem; letter-spacing: 0.3px;">CRM</div>
+                    <div style="font-size: 0.78rem; color: rgba(255, 255, 255, 0.70);">Inmobiliario CCIE</div>
+                </div>
             </div>
+            <!-- Botón que alterna la clase .collapsed en el sidebar mediante toggleSidebarCCIE() -->
+            <button type="button" class="btn btn-sm text-white-50 p-1" onclick="toggleSidebarCCIE()" title="Contraer / Expandir menú">
+                <i class="bi bi-layout-sidebar-inset"></i>
+            </button>
         </div>
 
-        <!-- Lista de navegación dinámica según el rol -->
-        <div class="nav flex-column nav-pills gap-1 p-3 overflow-y-auto">
+        <!-- Menú desplegable por secciones; `request.path` marca con .active la ruta actual -->
+        <nav class="nav flex-column flex-nowrap nav-pills gap-1 px-2 py-2 flex-grow-1 overflow-y-auto sidebar-nav-scroll" style="min-height: 0;">
 
-            <a href="/inicio" class="nav-link {% if request.path in ['/inicio', '/panel'] %}active{% endif %}">
+            <!-- Enlace a la pantalla principal de inicio (/inicio o /panel) -->
+            <a href="/inicio" class="nav-link {% if request.path in ['/inicio', '/panel'] %}active{% endif %}" title="Inicio">
                 <i class="bi bi-house-door"></i>
-                <span>Inicio</span>
+                <span class="sidebar-hide-collapsed">Inicio</span>
             </a>
 
-            <a href="/prospectos" class="nav-link {% if request.path.startswith('/prospectos') %}active{% endif %}">
-                <i class="bi bi-people"></i>
-                <span>{% if user.perfil == 'asesor' %}Mis Prospectos{% else %}Prospectos{% endif %}</span>
+            <!-- Enlace a la agenda y calendario de actividades -->
+            <a href="/calendario" class="nav-link {% if request.path.startswith('/calendario') %}active{% endif %}" title="Calendario">
+                <i class="bi bi-calendar3"></i>
+                <span class="sidebar-hide-collapsed">Calendario</span>
             </a>
 
-            <a href="{% if user.perfil == 'administrador' %}/clientes{% else %}#{% endif %}"
-               class="nav-link {% if request.path.startswith('/clientes') %}active{% endif %}">
-                <i class="bi bi-person-check"></i>
-                <span>{% if user.perfil == 'asesor' %}Mis Clientes{% else %}Clientes{% endif %}</span>
-                
-            </a>
+            <!-- Grupo 1: Comercial (atributos data-bs-* de Bootstrap Collapse para expandir/contraer #menuComercial) -->
+            <button class="sidebar-group-btn sidebar-hide-collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#menuComercial" aria-expanded="true">
+                <span>Comercial</span>
+                <i class="bi bi-chevron-down chevron-icon"></i>
+            </button>
+            <div class="collapse show" id="menuComercial">
+                <div class="d-flex flex-column gap-1">
+                    <!-- Módulo de prospectos; cambia la etiqueta si user.perfil es 'asesor' -->
+                    <a href="/prospectos" class="nav-link {% if request.path.startswith('/prospectos') %}active{% endif %}" title="Prospectos">
+                        <i class="bi bi-people"></i>
+                        <span class="sidebar-hide-collapsed">{% if user.perfil == 'asesor' %}Mis Prospectos{% else %}Prospectos{% endif %}</span>
+                    </a>
+                    <!-- Módulo de clientes; actualmente habilitado con enlace real para perfil 'administrador' -->
+                    <a href="{% if user.perfil == 'administrador' %}/clientes{% else %}#{% endif %}" class="nav-link {% if request.path.startswith('/clientes') %}active{% endif %}" title="Clientes">
+                        <i class="bi bi-person-check"></i>
+                        <span class="sidebar-hide-collapsed">{% if user.perfil == 'asesor' %}Mis Clientes{% else %}Clientes{% endif %}</span>
+                    </a>
+                    <!-- Módulo de clasificaciones, scoring y termómetro comercial -->
+                    <a href="/clasificaciones" class="nav-link {% if request.path.startswith('/clasificaciones') %}active{% endif %}" title="Clasificaciones">
+                        <i class="bi bi-star"></i>
+                        <span class="sidebar-hide-collapsed">Clasificaciones</span>
+                    </a>
+                </div>
+            </div>
 
-             {% if user.perfil in ['administrador', 'directivo'] %}
-            <a href="/ventas" class="nav-link {% if request.path.startswith('/ventas') %}active{% endif %}">
-                <i class="bi bi-cash-coin"></i>
-                <span>Ventas</span>
-            </a>
-              {% endif %}
-
-            {% if user.perfil == 'administrador' %}
-            <a href="/cursos" class="nav-link {% if request.path.startswith('/cursos') %}active{% endif %}">
-                <i class="bi bi-mortarboard"></i>
-                <span>Cursos</span>
-            </a>
-            <a href="/usuarios"
-               class="nav-link {% if request.path.startswith('/usuarios') or request.path.startswith('/accesos') %}active{% endif %}">
-                <i class="bi bi-person-badge"></i>
-                <span>Usuarios</span>
-            </a>
+            <!-- Grupo 2: Operación y Finanzas (visible solo para perfiles 'administrador' y 'directivo') -->
+            {% if user.perfil in ['administrador', 'directivo'] %}
+            <!-- Botón colapsable del grupo Operación y Finanzas (#menuOperacion) -->
+            <button class="sidebar-group-btn sidebar-hide-collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#menuOperacion" aria-expanded="true">
+                <span>Operación y Finanzas</span>
+                <i class="bi bi-chevron-down chevron-icon"></i>
+            </button>
+            <div class="collapse show" id="menuOperacion">
+                <div class="d-flex flex-column gap-1">
+                    <!-- Registro y consulta de ventas/inscripciones -->
+                    <a href="/ventas" class="nav-link {% if request.path.startswith('/ventas') %}active{% endif %}" title="Ventas">
+                        <i class="bi bi-cash-coin"></i>
+                        <span class="sidebar-hide-collapsed">Ventas</span>
+                    </a>
+                    <!-- Emisión y seguimiento de constancias -->
+                    <a href="/constancias" class="nav-link {% if request.path.startswith('/constancias') %}active{% endif %}" title="Constancias">
+                        <i class="bi bi-award"></i>
+                        <span class="sidebar-hide-collapsed">Constancias</span>
+                    </a>
+                    <!-- Módulo de facturación -->
+                    <a href="/facturacion" class="nav-link {% if request.path.startswith('/facturacion') %}active{% endif %}" title="Facturación">
+                        <i class="bi bi-receipt"></i>
+                        <span class="sidebar-hide-collapsed">Facturación</span>
+                    </a>
+                </div>
+            </div>
             {% endif %}
 
-            <a href="{% if user.perfil == 'administrador' %}/dashboard{% else %}#{% endif %}"
-               class="nav-link {% if request.path.startswith('/dashboard') %}active{% endif %}">
-                <i class="bi bi-bar-chart"></i>
-                <span>{% if user.perfil == 'asesor' %}Mi Dashboard{% else %}Dashboard{% endif %}</span>
-            </a>
+            <!-- Grupo 3: Administración (#menuAdmin) -->
+            <button class="sidebar-group-btn sidebar-hide-collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#menuAdmin" aria-expanded="true">
+                <span>Administración</span>
+                <i class="bi bi-chevron-down chevron-icon"></i>
+            </button>
+            <div class="collapse show" id="menuAdmin">
+                <div class="d-flex flex-column gap-1">
+                    {% if user.perfil == 'administrador' %}
+                    <!-- Catálogo de cursos (solo administrador) -->
+                    <a href="/cursos" class="nav-link {% if request.path.startswith('/cursos') %}active{% endif %}" title="Cursos">
+                        <i class="bi bi-mortarboard"></i>
+                        <span class="sidebar-hide-collapsed">Cursos</span>
+                    </a>
+                    <!-- Administración de usuarios, roles y credenciales (solo administrador) -->
+                    <a href="/usuarios" class="nav-link {% if request.path.startswith('/usuarios') or request.path.startswith('/accesos') %}active{% endif %}" title="Usuarios">
+                        <i class="bi bi-person-badge"></i>
+                        <span class="sidebar-hide-collapsed">Usuarios</span>
+                    </a>
+                    {% endif %}
+                    <!-- Tablero de métricas y control; enlace directo para administrador -->
+                    <a href="{% if user.perfil == 'administrador' %}/dashboard{% else %}#{% endif %}" class="nav-link {% if request.path.startswith('/dashboard') %}active{% endif %}" title="Dashboard">
+                        <i class="bi bi-bar-chart"></i>
+                        <span class="sidebar-hide-collapsed">{% if user.perfil == 'asesor' %}Mi Dashboard{% else %}Dashboard{% endif %}</span>
+                    </a>
+                    {% if user.perfil == 'administrador' %}
+                    <!-- Papelera de prospectos eliminados para auditoría/restauración (solo administrador) -->
+                    <a href="/papelera" class="nav-link {% if request.path.startswith('/papelera') %}active{% endif %}" title="Papelera">
+                        <i class="bi bi-trash3"></i>
+                        <span class="sidebar-hide-collapsed">Papelera</span>
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
 
-            <a href="#" class="nav-link">
-                <i class="bi bi-star"></i>
-                <span>Clasificaciones</span>
-            </a>
+        </nav>
 
-            {% if user.perfil == 'administrador' %}
-            <a href="/papelera" class="nav-link {% if request.path.startswith('/papelera') %}active{% endif %}">
-                <i class="bi bi-trash3"></i>
-                <span>Papelera</span>
-            </a>
-            {% endif %}
-
-           
-
-        </div>
-
-        <!-- Bloque inferior del usuario + botón Cerrar sesión -->
+        <!-- Bloque inferior con datos del usuario autenticado (user) + botón Cerrar sesión -->
         <div class="mt-auto p-3 pt-2 border-top border-light border-opacity-10">
             <div class="sidebar-user-card d-flex align-items-center gap-2 mb-2">
+                <!-- Avatar: muestra la foto subida (user.foto_archivo) o las iniciales calculadas -->
                 <div class="avatar-iniciales">
                     {% if user.foto_archivo %}
                     <img src="{{ url_for('static', filename='uploads/fotos/' ~ user.foto_archivo) }}" alt="{{ user.nombre }}">
@@ -279,10 +428,12 @@
                     {{ iniciales }}
                     {% endif %}
                 </div>
-                <div class="overflow-hidden">
+                <div class="overflow-hidden sidebar-hide-collapsed">
+                    <!-- Nombre completo del usuario en sesión -->
                     <div class="fw-bold text-white text-truncate" style="font-size: 0.87rem;">
                         {{ user.nombre }}
                     </div>
+                    <!-- Puesto configurado o etiqueta por defecto según user.perfil -->
                     <div class="text-truncate" style="font-size: 0.74rem; color: rgba(255, 255, 255, 0.68);">
                         {% if user.puesto %}
                             {{ user.puesto }}
@@ -297,9 +448,10 @@
                 </div>
             </div>
 
-            <a href="/logout" class="btn-cerrar-sesion w-100">
+            <!-- Cierra la sesión actual redirigiendo a /logout -->
+            <a href="/logout" class="btn-cerrar-sesion w-100" title="Cerrar sesión">
                 <i class="bi bi-box-arrow-left"></i>
-                <span>Cerrar sesión</span>
+                <span class="sidebar-hide-collapsed">Cerrar sesión</span>
             </a>
         </div>
 
@@ -308,27 +460,32 @@
     <!-- ==================== 2. COLUMNA DERECHA (CONTENIDO + BARRA INFERIOR EXPANDIDA) ==================== -->
     <div class="flex-grow-1 d-flex flex-column h-100 overflow-hidden" style="min-width: 0;">
 
+        <!-- Área principal desplazable donde se renderiza el bloque `content` de cada vista hija -->
         <main class="flex-grow-1 overflow-y-auto p-4">
             {% block content %}{% endblock %}
         </main>
 
         <!-- Barra inferior blanca expandida de extremo a extremo hasta el menú lateral -->
         <footer class="status-footer d-flex flex-wrap align-items-center justify-content-between">
+            <!-- Campo 1: Nombre del usuario autenticado -->
             <div class="status-item">
                 <div class="status-label">Usuario activo</div>
                 <div class="status-value text-truncate">{{ user.nombre }}</div>
             </div>
 
+            <!-- Campo 2: Rol/perfil de la cuenta (asesor, directivo o administrador) -->
             <div class="status-item">
                 <div class="status-label">Tipo de cuenta</div>
                 <div class="status-value text-capitalize">{{ user.perfil }}</div>
             </div>
 
+            <!-- Campo 3: Reloj digital en vivo actualizado cada segundo por JS (#barraHora) -->
             <div class="status-item">
                 <div class="status-label">Hora actual</div>
                 <div class="status-value" id="barraHora">--:--:--</div>
             </div>
 
+            <!-- Campo 4: Indicador visual de sesión activa en el sistema -->
             <div class="status-item">
                 <div class="status-label">Estado</div>
                 <div class="status-value" style="color: #15803D;">
@@ -336,6 +493,7 @@
                 </div>
             </div>
 
+            <!-- Campo 5: Fecha actual formateada en español por JS (#barraFecha) -->
             <div class="status-item">
                 <div class="status-label">Fecha</div>
                 <div class="status-value" id="barraFecha">Cargando...</div>
@@ -346,10 +504,18 @@
 
 </div>
 
+{# Bloque opcional donde las vistas hijas insertan ventanas modales de Bootstrap fuera del contenedor overflow-hidden #}
 {% block modals %}{% endblock %}
 
+<!-- Bundle JS de Bootstrap 5 (incluye Popper para collapse, modals, alerts, etc.) -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
+    // Alterna el estado colapsado/expandido del menú lateral izquierdo
+    function toggleSidebarCCIE() {
+        document.querySelector('.sidebar-ccie').classList.toggle('collapsed');
+    }
+
+    // Actualiza en tiempo real la hora (#barraHora) y la fecha (#barraFecha) de la barra inferior
     function actualizarBarraInferior() {
         const ahora = new Date();
         const horas = String(ahora.getHours()).padStart(2, '0');
@@ -357,15 +523,23 @@
         const segundos = String(ahora.getSeconds()).padStart(2, '0');
         document.getElementById('barraHora').textContent = `${horas}:${minutos}:${segundos}`;
 
-        const opcionesFecha = { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' };
+        // Opciones de formato de fecha local (ej. "lun, 7 de diciembre de 2026")
+        const opcionesFecha = {
+            weekday: 'short', // Día de la semana abreviado
+            day: 'numeric',   // Día del mes numérico
+            month: 'long',    // Nombre completo del mes
+            year: 'numeric'   // Año a 4 dígitos
+        };
         let textoFecha = ahora.toLocaleDateString('es-MX', opcionesFecha);
         textoFecha = textoFecha.charAt(0).toUpperCase() + textoFecha.slice(1);
         document.getElementById('barraFecha').textContent = textoFecha;
     }
 
+    // Ejecuta inmediatamente al cargar y programa actualización cada 1000 ms (1 segundo)
     actualizarBarraInferior();
     setInterval(actualizarBarraInferior, 1000);
 </script>
+{# Bloque opcional para scripts específicos de cada plantilla hija #}
 {% block extra_scripts %}{% endblock %}
 </body>
 </html>

@@ -1,0 +1,262 @@
+{# Hereda la plantilla base (barra lateral y pie de estado) #}
+{% extends "base.html" %}
+{# Título de la pestaña en el navegador #}
+{% block title %}Clasificaciones y Scoring - CRM CCIE{% endblock %}
+
+{% block content %}
+{# Mensajes flash de Flask (confirmación de calificación guardada o errores) #}
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, msg in messages %}
+            <div class="alert alert-{{ category if category in ['success', 'danger', 'warning'] else 'info' }} alert-dismissible fade show py-2 mb-3">
+                {{ msg }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+{% endwith %}
+
+<!-- Encabezado de la sección -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <h2 class="fw-bold mb-0 fs-4 text-dark">
+            <i class="bi bi-star-fill text-warning me-2"></i>Clasificaciones y Calificación Comercial
+        </h2>
+        <p class="text-muted small mb-0">Prioriza prospectos por cierre y clientes por probabilidad de recompra.</p>
+    </div>
+</div>
+
+<!-- Pestañas Bootstrap (pills) para alternar entre el ranking de Clientes y el Termómetro de Prospectos -->
+<ul class="nav nav-pills mb-3 gap-2" id="tabsScoring" role="tablist">
+    <li class="nav-item" role="presentation">
+        <!-- Botón de pestaña Clientes; muestra el conteo total de `clientes|length` -->
+        <button class="nav-link active fw-semibold" id="tab-clientes-btn" data-bs-toggle="pill" data-bs-target="#panel-clientes" type="button">
+            <i class="bi bi-person-check me-1"></i> Calificación de Clientes (Recompra)
+            <span class="badge bg-light text-dark ms-1">{{ clientes|length }}</span>
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <!-- Botón de pestaña Prospectos; muestra el conteo total de `prospectos|length` -->
+        <button class="nav-link fw-semibold" id="tab-prospectos-btn" data-bs-toggle="pill" data-bs-target="#panel-prospectos" type="button">
+            <i class="bi bi-people me-1"></i> Termómetro de Prospectos
+            <span class="badge bg-light text-dark ms-1">{{ prospectos|length }}</span>
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content">
+    <!-- ==================== PANEL 1: CLIENTES (RECOMPRA) ==================== -->
+    <div class="tab-pane fade show active" id="panel-clientes" role="tabpanel">
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+            <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span class="fw-bold text-dark">Ranking de Clientes por Potencial de Recompra</span>
+                <!-- Input de búsqueda en vivo (#buscarClienteScoring): filtra filas de #tablaScoringClientes por texto -->
+                <input type="text" id="buscarClienteScoring" class="form-control form-control-sm" style="max-width: 280px;" placeholder="Buscar cliente o matrícula...">
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="tablaScoringClientes">
+                    <thead class="table-light small text-muted">
+                        <tr>
+                            <th>Cliente / Matrícula</th> <!-- Nombre, matrícula (numero_alumno) y teléfono del cliente -->
+                            <th>Tipo</th>                <!-- Clasificación o segmento del cliente (tipo_cliente) -->
+                            <th>Cursos / Inversión</th>  <!-- Cantidad de cursos tomados y monto total invertido en MXN -->
+                            <th>Asesor</th>              <!-- Vendedor asignado a la cuenta -->
+                            <th class="text-center">Score Recompra</th> <!-- Puntuación numérica de recompra (0-100+ pts) -->
+                            <th>Nivel</th>               <!-- Nivel de recompra (VIP, Potencial, Base) y probabilidad -->
+                            <th class="text-end">Acción</th> <!-- Botón para abrir el modal de calificación -->
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {# Recorre la lista `clientes` ordenada desde el backend #}
+                        {% for c in clientes %}
+                        <tr>
+                            <!-- Columna Cliente / Matrícula -->
+                            <td>
+                                <div class="fw-bold text-dark">{{ c.nombre }}</div>
+                                <small class="text-muted">{{ c.numero_alumno }} · {{ c.telefono or 'Sin tel.' }}</small>
+                            </td>
+                            <!-- Columna Tipo de cliente -->
+                            <td><span class="badge bg-success-subtle text-success">{{ c.tipo_cliente }}</span></td>
+                            <!-- Columna Cursos tomados e inversión acumulada -->
+                            <td>
+                                <div class="fw-semibold">{{ c.total_cursos }} curso(s)</div>
+                                <small class="text-muted">${{ "{:,.2f}".format(c.total_invertido) }} MXN</small>
+                            </td>
+                            <!-- Columna Asesor responsable -->
+                            <td class="small">{{ c.vendedor or 'Sin asignar' }}</td>
+                            <!-- Columna Score Recompra con color semáforo (>=70 verde, >=35 amarillo, <35 gris) -->
+                            <td class="text-center">
+                                <span class="badge fs-6 {% if c.puntuacion_recompra >= 70 %}bg-success{% elif c.puntuacion_recompra >= 35 %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                                    {{ c.puntuacion_recompra }} pts
+                                </span>
+                            </td>
+                            <!-- Columna Nivel y probabilidad de recompra -->
+                            <td>
+                                <div class="fw-semibold small">{{ c.nivel_recompra }}</div>
+                                <small class="text-muted">Prob. recompra: {{ c.probabilidad_recompra }}</small>
+                            </td>
+                            <!-- Columna Acción: botón Calificar con atributos data-* usados por abrirModalScoringCliente() -->
+                            <!-- data-id: ID del cliente; data-nombre: nombre visible en el modal; data-notas: notas comerciales previas -->
+                            <td class="text-end">
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-success rounded-3"
+                                        data-id="{{ c.id }}"
+                                        data-nombre="{{ c.nombre }}"
+                                        data-notas="{{ c.notas_comerciales or '' }}"
+                                        onclick="abrirModalScoringCliente(this)">
+                                    <i class="bi bi-star me-1"></i> Calificar
+                                </button>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="7" class="text-center py-4 text-muted">Aún no hay clientes registrados.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== PANEL 2: PROSPECTOS ==================== -->
+    <div class="tab-pane fade" id="panel-prospectos" role="tabpanel">
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+            <div class="card-header bg-white py-3">
+                <span class="fw-bold text-dark">Ranking de Prospectos Activos</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light small text-muted">
+                        <tr>
+                            <th>Prospecto</th>            <!-- Nombre completo (nombre + apellido_paterno) -->
+                            <th>Teléfono</th>             <!-- Teléfono de contacto -->
+                            <th>Tipo / Sección AMPI</th>  <!-- Categoría o sección AMPI (p.tipo_mostrar) -->
+                            <th>Asesor</th>               <!-- Vendedor asignado (p.vendedor) -->
+                            <th class="text-center">Puntuación</th> <!-- Puntaje comercial acumulado (p.score) -->
+                            <th class="text-center">Termómetro</th> <!-- Clasificación térmica de cierre (p.nivel_termometro) -->
+                            <th class="text-end">Ficha</th>         <!-- Acceso directo a la ficha del prospecto -->
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {# Recorre la lista `prospectos` activos con su scoring calculado #}
+                        {% for p in prospectos %}
+                        <tr>
+                            <td class="fw-bold text-dark">{{ p.nombre }} {{ p.apellido_paterno or '' }}</td>
+                            <td class="small">{{ p.telefono or 'Sin teléfono' }}</td>
+                            <td class="small">{{ p.tipo_mostrar }}</td>
+                            <td class="small">{{ p.vendedor or 'Sin asignar' }}</td>
+                            <td class="text-center fw-bold">{{ p.score }} pts</td>
+                            <td class="text-center">{{ p.nivel_termometro }}</td>
+                            <td class="text-end">
+                                <a href="/prospectos?ver={{ p.id }}" class="btn btn-sm btn-light border">Ver ficha</a>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="7" class="text-center py-4 text-muted">No hay prospectos activos.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<!-- Modal para asignar criterios de recompra y notas comerciales a un cliente -->
+<div class="modal fade" id="modalScoringCliente" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light">
+                <div>
+                    <h5 class="modal-title fw-bold mb-0"><i class="bi bi-star-fill text-warning me-2"></i>Calificar Potencial de Recompra</h5>
+                    <!-- Nombre del cliente seleccionado cargado dinámicamente en JS -->
+                    <small class="text-muted" id="sc-cliente-nombre">-</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <!-- Formulario enviado por POST a /clientes/scoring/<id> (action asignada dinámicamente en JS) -->
+            <form method="POST" id="formScoringCliente" action="">
+                <div class="modal-body p-4">
+                    <!-- Lista de criterios de scoring definidos en la variable Jinja `opciones_scoring_clientes` -->
+                    <div class="list-group list-group-flush border rounded-3 p-2 mb-3">
+                        {% for etiqueta, puntos in opciones_scoring_clientes %}
+                        <label class="list-group-item d-flex justify-content-between align-items-center border-0">
+                            <span>
+                                <!-- Checkbox (name="criterios"): su value aporta `+puntos` al score total del cliente -->
+                                <input class="form-check-input me-2 sc-cli-check" type="checkbox" name="criterios" value="{{ puntos }}">
+                                {{ etiqueta }}
+                            </span>
+                            <span class="badge bg-success-subtle text-success">+{{ puntos }}</span>
+                        </label>
+                        {% endfor %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Curso recomendado / Notas de seguimiento:</label>
+                        <!-- Textarea (name="notas_comerciales"): observaciones comerciales y recomendación de próximo curso -->
+                        <textarea name="notas_comerciales" id="sc-cliente-notas" class="form-control form-control-sm" rows="2" placeholder="Ej. Interesado en Certificación EC0110.02 para el próximo mes..."></textarea>
+                    </div>
+
+                    <!-- Resumen en vivo de la puntuación y el nivel calculado por JS -->
+                    <div class="p-3 bg-light rounded-3 d-flex justify-content-between align-items-center">
+                        <div>
+                            <span class="fw-semibold d-block">Puntuación de Recompra</span>
+                            <!-- Nivel resultante según puntaje (>=70 VIP, >=35 Potencial, <35 Base) -->
+                            <small class="text-muted" id="sc-cli-nivel">Nivel: Base · En seguimiento</small>
+                        </div>
+                        <!-- Suma total de puntos seleccionados -->
+                        <span class="fs-4 fw-bold text-success" id="sc-cli-total">0 pts</span>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">Guardar Calificación</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Instancia de Bootstrap Modal para la ventana de calificación de recompra
+    const modalScCli = new bootstrap.Modal(document.getElementById('modalScoringCliente'));
+
+    // Abre el modal cargando los datos del botón `Calificar` (data-id, data-nombre, data-notas) y reinicia los checkboxes
+    function abrirModalScoringCliente(btn) {
+        const id = btn.dataset.id;
+        document.getElementById('formScoringCliente').action = `/clientes/scoring/${id}`;
+        document.getElementById('sc-cliente-nombre').textContent = btn.dataset.nombre;
+        document.getElementById('sc-cliente-notas').value = btn.dataset.notas || '';
+        document.querySelectorAll('.sc-cli-check').forEach(cb => cb.checked = false);
+        recalcularScoringCliente();
+        modalScCli.show();
+    }
+
+    // Suma los valores de todos los checkboxes .sc-cli-check marcados y actualiza el puntaje y nivel mostrados
+    function recalcularScoringCliente() {
+        let total = 0;
+        document.querySelectorAll('.sc-cli-check:checked').forEach(cb => total += Number(cb.value || 0));
+        document.getElementById('sc-cli-total').textContent = `${total} pts`;
+        // Umbrales de clasificación: >=70 VIP, >=35 Potencial, <35 Base
+        const nivel = total >= 70 ? 'VIP · Alta Recompra' : (total >= 35 ? 'Potencial · Recurrente' : 'Base · En seguimiento');
+        document.getElementById('sc-cli-nivel').textContent = `Nivel: ${nivel}`;
+    }
+
+    // Recalcula el scoring cada vez que se marca o desmarca un criterio
+    document.querySelectorAll('.sc-cli-check').forEach(cb => cb.addEventListener('change', recalcularScoringCliente));
+
+    // Buscador en vivo sobre las filas de la tabla de clientes (#tablaScoringClientes)
+    document.getElementById('buscarClienteScoring').addEventListener('input', function () {
+        const q = this.value.toLowerCase();
+        document.querySelectorAll('#tablaScoringClientes tbody tr').forEach(tr => {
+            tr.style.display = tr.innerText.toLowerCase().includes(q) ? '' : 'none';
+        });
+    });
+</script>
+{% endblock %}

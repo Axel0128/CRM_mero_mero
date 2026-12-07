@@ -1,0 +1,230 @@
+{# Plantilla de emisión y envío de constancias oficiales PDF con folio y QR; hereda de base.html #}
+{% extends "base.html" %}
+{% block title %}Constancias Oficiales - CRM CCIE{% endblock %}
+
+{% block content %}
+<!-- Alertas flash del servidor (variables Jinja: messages, category, msg) -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, msg in messages %}
+            <div class="alert alert-{{ category if category in ['success', 'danger', 'warning'] else 'info' }} alert-dismissible fade show py-2 mb-3">
+                {{ msg }}
+                <!-- data-bs-dismiss="alert": cierra la alerta al hacer clic -->
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+{% endwith %}
+
+<!-- Encabezado de página y botón disparador del modal de emisión -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <h2 class="fw-bold mb-0 fs-4 text-dark">
+            <i class="bi bi-award-fill text-success me-2"></i>Emisión y Envío de Constancias
+        </h2>
+        <p class="text-muted small mb-0">Genera constancias PDF con folio y código QR y envíalas directo al correo del alumno.</p>
+    </div>
+    <!-- data-bs-toggle y data-bs-target abren el modal #modalNuevaConstancia -->
+    <button type="button" class="btn btn-success fw-semibold" data-bs-toggle="modal" data-bs-target="#modalNuevaConstancia">
+        <i class="bi bi-file-earmark-plus me-1"></i> Emitir Constancia
+    </button>
+</div>
+
+<!-- Tarjeta con la tabla de constancias emitidas -->
+<div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <!-- Contador total usando la variable Jinja `constancias` -->
+        <span class="fw-bold text-dark">Constancias Emitidas ({{ constancias|length }})</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light small text-muted">
+                <tr>
+                    <!-- Columnas de la tabla de constancias: -->
+                    <th>Folio</th>            <!-- Columna 1: código/folio único de la constancia (con.folio) -->
+                    <th>Alumno</th>           <!-- Columna 2: nombre del alumno, número de matrícula y correo -->
+                    <th>Programa / Curso</th> <!-- Columna 3: nombre del curso acreditado (con.curso_nombre) -->
+                    <th>Horas</th>            <!-- Columna 4: duración curricular acreditada (con.horas_acreditadas) -->
+                    <th>Emisión</th>          <!-- Columna 5: fecha formateada de generación (con.fecha_emision_fmt) -->
+                    <th>Envío por Correo</th> <!-- Columna 6: indicador de envío y fecha (con.enviado_correo, con.fecha_envio_fmt) -->
+                    <th class="text-end">Acciones</th> <!-- Columna 7: descargar PDF, reenviar por correo o notificar por WhatsApp -->
+                </tr>
+            </thead>
+            <tbody>
+                {# Recorre cada registro `con` de la lista Jinja `constancias` #}
+                {% for con in constancias %}
+                <tr>
+                    <!-- Folio único de verificación con código QR -->
+                    <td><span class="badge bg-dark font-monospace">{{ con.folio }}</span></td>
+                    <td>
+                        <!-- Nombre del cliente (con.cliente_nombre), matrícula (con.numero_alumno) y correo (con.cliente_correo) -->
+                        <div class="fw-bold text-dark">{{ con.cliente_nombre }}</div>
+                        <small class="text-muted">{{ con.numero_alumno }} · {{ con.cliente_correo or 'Sin correo' }}</small>
+                    </td>
+                    <!-- Nombre del programa o curso certificado -->
+                    <td class="fw-semibold">{{ con.curso_nombre }}</td>
+                    <!-- Horas curriculares acreditadas -->
+                    <td class="small">{{ con.horas_acreditadas }}</td>
+                    <!-- Fecha formateada de emisión -->
+                    <td class="small text-muted">{{ con.fecha_emision_fmt }}</td>
+                    <td>
+                        <!-- Estado del envío por correo electrónico -->
+                        {% if con.enviado_correo %}
+                        <span class="badge bg-success-subtle text-success">
+                            <i class="bi bi-check2-all me-1"></i>Enviada ({{ con.fecha_envio_fmt }})
+                        </span>
+                        {% else %}
+                        <span class="badge bg-warning-subtle text-warning-emphasis">Pendiente de envío</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        <div class="d-inline-flex gap-1">
+                            <!-- Enlace directo al archivo PDF guardado en static/uploads/constancias/ (con.archivo_pdf) -->
+                            <a href="{{ url_for('static', filename='uploads/constancias/' ~ con.archivo_pdf) }}"
+                               target="_blank"
+                               class="btn btn-sm btn-outline-secondary"
+                               title="Ver / Descargar PDF">
+                                <i class="bi bi-file-earmark-pdf"></i> PDF
+                            </a>
+
+                            <!-- Formulario POST para enviar la constancia PDF por correo al alumno (con.id) -->
+                            <form method="POST" action="/constancias/enviar/{{ con.id }}" class="d-inline">
+                                <button type="submit" class="btn btn-sm btn-success" title="Enviar por correo desde el CRM">
+                                    <i class="bi bi-send"></i> Enviar Correo
+                                </button>
+                            </form>
+
+                            {# Si el alumno tiene teléfono (con.cliente_telefono), normaliza a 52 + 10 dígitos para WhatsApp #}
+                            {% if con.cliente_telefono %}
+                            {% set tel_wa = con.cliente_telefono|replace(' ', '')|replace('-', '')|replace('+', '') %}
+                            <a href="https://wa.me/{{ '52' ~ tel_wa if tel_wa|length == 10 else tel_wa }}?text={{ ('Hola ' ~ con.cliente_nombre ~ ', tu constancia oficial CCIE (' ~ con.folio ~ ') del curso ' ~ con.curso_nombre ~ ' ya está lista.')|urlencode }}"
+                               target="_blank"
+                               class="btn btn-sm btn-outline-success"
+                               title="Notificar por WhatsApp">
+                                <i class="bi bi-whatsapp"></i>
+                            </a>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="7" class="text-center py-5 text-muted">
+                        Aún no se han emitido constancias. Haz clic en <strong>Emitir Constancia</strong> para generar la primera.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<!-- Modal para generar una nueva constancia en PDF -->
+<div class="modal fade" id="modalNuevaConstancia" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-light">
+                <h5 class="modal-title fw-bold"><i class="bi bi-award text-success me-2"></i>Generar Constancia PDF</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <!-- Formulario POST hacia /constancias/generar -->
+            <form method="POST" action="/constancias/generar">
+                <div class="modal-body p-4">
+                    {# Si existen `ventas_pendientes`, muestra un selector rápido para autocompletar alumno, curso y horas #}
+                    {% if ventas_pendientes %}
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold text-success">Rellenar rápido desde una inscripción:</label>
+                        <!-- Select auxiliar que dispara autocompletarDesdeVenta() -->
+                        <select class="form-select form-select-sm" id="selVentaConstancia" onchange="autocompletarDesdeVenta()">
+                            <option value="">-- Seleccionar venta pendiente de constancia --</option>
+                            {% for v in ventas_pendientes %}
+                            <!-- Atributos data-* con IDs y duración de la venta pendiente `v` para autocompletar el formulario -->
+                            <option value="{{ v.venta_id }}"
+                                    data-cliente="{{ v.cliente_id }}"
+                                    data-curso="{{ v.curso_id }}"
+                                    data-horas="{{ v.duracion or '20 horas' }}">
+                                {{ v.cliente_nombre }} · {{ v.curso_nombre }} ({{ v.fecha_venta_fmt }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <!-- Campo oculto que envía el ID de la venta asociada cuando se selecciona una pendiente -->
+                        <input type="hidden" name="venta_id" id="con-venta-id">
+                    </div>
+                    <hr>
+                    {% endif %}
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Alumno / Cliente:*</label>
+                        <!-- Select obligatorio: ID del cliente receptor de la constancia (lista Jinja `clientes`) -->
+                        <select name="cliente_id" id="con-cliente-id" class="form-select" required>
+                            <option value="">Selecciona alumno...</option>
+                            {% for c in clientes %}
+                            <option value="{{ c.id }}">{{ c.numero_alumno }} - {{ c.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Curso / Certificación:*</label>
+                        <!-- Select obligatorio: ID del curso acreditado; data-duracion almacena sus horas sugeridas (lista Jinja `cursos`) -->
+                        <select name="curso_id" id="con-curso-id" class="form-select" required>
+                            <option value="">Selecciona curso...</option>
+                            {% for cur in cursos %}
+                            <option value="{{ cur.id }}" data-duracion="{{ cur.duracion or '20 horas' }}">{{ cur.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Duración curricular:</label>
+                        <!-- Input de texto: horas acreditadas que aparecerán impresas en el PDF -->
+                        <input type="text" name="horas_acreditadas" id="con-horas" class="form-control" placeholder="Ej. 40 horas">
+                    </div>
+
+                    <div class="form-check form-switch p-3 bg-light rounded-3 border">
+                        <!-- Interruptor booleano (value="1"): si está marcado, envía el PDF por correo inmediatamente tras generarlo -->
+                        <input class="form-check-input ms-0 me-2" type="checkbox" name="enviar_ahora" value="1" id="chkEnviarAhora" checked>
+                        <label class="form-check-label fw-semibold small" for="chkEnviarAhora">
+                            Enviar automáticamente por correo al alumno al generar
+                        </label>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="bi bi-file-earmark-check me-1"></i> Generar Constancia
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    // Autocompleta los campos de cliente, curso, horas y venta_id usando los atributos data-* de la opción seleccionada en #selVentaConstancia
+    function autocompletarDesdeVenta() {
+        const sel = document.getElementById('selVentaConstancia');
+        const opt = sel.options[sel.selectedIndex];
+        if (!opt || !opt.value) {
+            document.getElementById('con-venta-id').value = '';
+            return;
+        }
+        document.getElementById('con-venta-id').value = opt.value;
+        document.getElementById('con-cliente-id').value = opt.dataset.cliente || '';
+        document.getElementById('con-curso-id').value = opt.dataset.curso || '';
+        document.getElementById('con-horas').value = opt.dataset.horas || '';
+    }
+
+    // Al elegir un curso manualmente, rellena la duración curricular desde data-duracion si el campo #con-horas está vacío
+    document.getElementById('con-curso-id').addEventListener('change', function () {
+        const opt = this.options[this.selectedIndex];
+        if (opt && opt.dataset.duracion && !document.getElementById('con-horas').value) {
+            document.getElementById('con-horas').value = opt.dataset.duracion;
+        }
+    });
+</script>
+{% endblock %}

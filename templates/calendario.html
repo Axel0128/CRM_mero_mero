@@ -1,0 +1,253 @@
+{% extends "base.html" %}
+{% block title %}Calendario y Agenda - CRM CCIE{% endblock %}
+
+{% block extra_head %}
+<!-- Estilos base de FullCalendar 6 -->
+<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.css" rel="stylesheet">
+<style>
+    /* Botones principales de navegación y cambio de vista del calendario */
+    .fc .fc-button-primary {
+        background-color: var(--verde-oscuro);
+        border-color: var(--verde-oscuro);
+    }
+    /* Estado hover y botón activo de la barra del calendario */
+    .fc .fc-button-primary:hover,
+    .fc .fc-button-primary:not(:disabled).fc-button-active {
+        background-color: var(--verde-principal);
+        border-color: var(--verde-principal);
+    }
+    /* Título del mes/semana mostrado en la cabecera del calendario */
+    .fc .fc-toolbar-title {
+        font-size: 1.2rem;
+        font-weight: 700;
+        color: var(--verde-oscuro);
+        text-transform: capitalize;
+    }
+    /* Resaltado de fondo para la celda correspondiente al día actual */
+    .fc .fc-day-today {
+        background-color: var(--verde-pastel) !important;
+    }
+    /* Apariencia de cada evento o actividad dibujada dentro del calendario */
+    .fc-event {
+        cursor: pointer;
+        border: none;
+        padding: 2px 5px;
+        font-size: 0.78rem;
+        font-weight: 600;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Mensajes flash del servidor (confirmaciones, advertencias o errores tras crear/completar/eliminar) -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, msg in messages %}
+            <div class="alert alert-{{ category if category in ['success', 'danger', 'warning'] else 'info' }} alert-dismissible fade show py-2 mb-3">
+                {{ msg }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+{% endwith %}
+
+<!-- Encabezado de la vista y botón principal para abrir el modal de nueva actividad -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <h2 class="fw-bold mb-0 fs-4" style="color: var(--verde-oscuro);">
+            <i class="bi bi-calendar3 me-2" style="color: var(--verde-principal);"></i>Calendario y Agenda Operativa
+        </h2>
+        <p class="text-muted small mb-0">Tareas, citas de ventas, reuniones de equipo y seguimientos de prospectos.</p>
+    </div>
+    <!-- Abre el modal #modalEventoCalendario con la fecha de hoy preseleccionada -->
+    <button type="button" class="btn text-white fw-semibold" style="background-color: var(--verde-principal);" onclick="abrirModalNuevoEvento()">
+        <i class="bi bi-plus-lg me-1"></i> Agendar Actividad
+    </button>
+</div>
+
+<div class="row g-3">
+    <!-- Calendario Principal (renderizado dinámicamente por FullCalendar en #calendarioCCIE) -->
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm rounded-4 p-3">
+            <div id="calendarioCCIE"></div>
+        </div>
+    </div>
+
+    <!-- Lista lateral de Próximas Actividades (incluye eventos manuales y seguimientos de prospectos) -->
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm rounded-4 p-3 h-100">
+            <!-- Contador total de actividades y seguimientos cargados -->
+            <h6 class="fw-bold mb-3" style="color: var(--verde-oscuro);">
+                <i class="bi bi-list-check me-1"></i> Actividades Registradas ({{ eventos|length }})
+            </h6>
+
+            <div class="d-flex flex-column gap-2 overflow-y-auto" style="max-height: 560px;">
+                {% for ev in eventos %}
+                <div class="p-3 rounded-3 border bg-white">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <!-- ev.categoria / ev.color: Etiqueta con el tipo de actividad y su color identificador (gris si ya está completada) -->
+                        <span class="badge text-white badge-ev-color" data-color="{{ ev.color }}">{{ ev.categoria }}</span>
+                        <!-- ev.fecha_fmt: Fecha y hora de inicio formateada (dd/mm/aaaa hh:mm) -->
+                        <small class="text-muted fw-semibold">{{ ev.fecha_fmt }}</small>
+                    </div>
+                    <!-- ev.titulo_limpio / ev.completado: Nombre de la actividad; se muestra tachado si fue marcada como completada -->
+                    <div class="fw-bold mt-1 {% if ev.completado %}text-decoration-line-through text-muted{% endif %}">
+                        {{ ev.titulo_limpio }}
+                    </div>
+                    <!-- ev.descripcion: Notas o detalles adicionales de la actividad (solo se muestra si tiene texto) -->
+                    {% if ev.descripcion %}
+                    <p class="small text-muted mb-1">{{ ev.descripcion }}</p>
+                    {% endif %}
+                    <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top small">
+                        <!-- ev.responsable: Usuario dueño de la actividad o asesor asignado al prospecto -->
+                        <span class="text-muted"><i class="bi bi-person me-1"></i>{{ ev.responsable }}</span>
+                        <!-- ev.origen: 'manual' permite completar/eliminar; 'prospecto' proviene de seguimiento automático y enlaza a /prospectos -->
+                        {% if ev.origen == 'manual' %}
+                        <div class="d-flex gap-1">
+                            <!-- Botón para alternar entre completada y pendiente usando ev.db_id -->
+                            <form method="POST" action="/calendario/completar/{{ ev.db_id }}">
+                                <button type="submit" class="btn btn-sm btn-outline-success py-0 px-2" title="Marcar completada / pendiente">
+                                    <i class="bi bi-check2"></i>
+                                </button>
+                            </form>
+                            <!-- Botón para eliminar permanentemente la actividad manual tras confirmación -->
+                            <form method="POST" action="/calendario/eliminar/{{ ev.db_id }}" onsubmit="return confirm('¿Eliminar esta actividad?');">
+                                <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2" title="Eliminar">
+                                    <i class="bi bi-trash3"></i>
+                                </button>
+                            </form>
+                        </div>
+                        {% else %}
+                        <!-- Enlace directo al módulo de prospectos cuando el evento viene de una próxima acción comercial -->
+                        <a href="/prospectos" class="badge bg-success-subtle text-success text-decoration-none">Ver prospecto</a>
+                        {% endif %}
+                    </div>
+                </div>
+                {% else %}
+                <div class="text-center py-5 text-muted small">
+                    No hay actividades agendadas. Haz clic en cualquier día del calendario o en <strong>Agendar Actividad</strong>.
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block modals %}
+<!-- Modal con el formulario para crear una nueva actividad en la tabla agenda_eventos -->
+<div class="modal fade" id="modalEventoCalendario" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header" style="background-color: var(--verde-pastel);">
+                <h5 class="modal-title fw-bold" style="color: var(--verde-oscuro);">
+                    <i class="bi bi-calendar-plus me-2"></i>Nueva Actividad en Agenda
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <!-- Envía los datos por POST a la ruta /calendario/crear en app.py -->
+            <form method="POST" action="/calendario/crear">
+                <div class="modal-body p-4">
+                    <!-- Campo titulo (obligatorio): Nombre corto de la actividad que aparece en el calendario y en la lista lateral -->
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Título de la actividad:*</label>
+                        <input type="text" name="titulo" class="form-control" required placeholder="Ej. Reunión semanal de ventas / Llamar a grupo AMPI">
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <!-- Campo categoria: Clasifica la actividad y define el color con el que se muestra en el calendario -->
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Tipo / Categoría:</label>
+                            <select name="categoria" class="form-select">
+                                <option value="Cita de ventas">Cita de ventas</option>
+                                <option value="Reunión de equipo">Reunión de equipo</option>
+                                <option value="Tarea">Tarea</option>
+                                <option value="Acción general">Acción general</option>
+                                <option value="Capacitación / Evento">Capacitación / Evento</option>
+                            </select>
+                        </div>
+                        <!-- Campo visibilidad: Controla si la actividad la ve solo el creador ('Personal') o todo el equipo ('Equipo') -->
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Visibilidad:</label>
+                            <select name="visibilidad" class="form-select">
+                                <option value="Personal">Solo para mí</option>
+                                <option value="Equipo">Todo el equipo CCIE</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <!-- Campo fecha (obligatorio): Día programado para la actividad (se autocompleta al hacer clic en un día del calendario) -->
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold">Fecha:*</label>
+                            <input type="date" name="fecha" id="ev-fecha" class="form-control" required>
+                        </div>
+                        <!-- Campo hora_inicio: Hora en que inicia la actividad (por defecto 10:00; si llega vacío el backend usa 09:00) -->
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold">Hora inicio:</label>
+                            <input type="time" name="hora_inicio" class="form-control" value="10:00">
+                        </div>
+                        <!-- Campo hora_fin: Hora en que termina la actividad (por defecto 11:00; si se deja vacío, dura 1 hora por defecto) -->
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold">Hora fin:</label>
+                            <input type="time" name="hora_fin" class="form-control" value="11:00">
+                        </div>
+                    </div>
+
+                    <!-- Campo descripcion (opcional): Detalles adicionales como enlace de videollamada, dirección, acuerdos o notas -->
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Notas / Detalles:</label>
+                        <textarea name="descripcion" class="form-control" rows="2" placeholder="Enlace de Zoom, ubicación o acuerdos..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <!-- Cierra el modal sin guardar cambios -->
+                    <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Cancelar</button>
+                    <!-- Envía el formulario para registrar la actividad en la base de datos -->
+                    <button type="submit" class="btn text-white" style="background-color: var(--verde-principal);">Guardar en Calendario</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<!-- Librería principal de FullCalendar y paquete de idioma español -->
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@fullcalendar/core@6.1.15/locales/es.global.min.js"></script>
+<!-- Bloque JSON serializado desde Flask con todos los eventos manuales y seguimientos de prospectos -->
+<script type="application/json" id="eventosJson">{{ eventos | tojson }}</script>
+<script>
+    // Instancia del modal de Bootstrap para abrirlo/cerrarlo desde JS
+    const modalEv = new bootstrap.Modal(document.getElementById('modalEventoCalendario'));
+    // Arreglo de eventos parseado desde el JSON inyectado por el servidor
+    const eventosData = JSON.parse(document.getElementById('eventosJson').textContent);
+
+    // Abre el modal de nueva actividad asignando la fecha seleccionada o la fecha actual (YYYY-MM-DD)
+    function abrirModalNuevoEvento(fechaStr = '') {
+        document.getElementById('ev-fecha').value = fechaStr || new Date().toISOString().slice(0, 10);
+        modalEv.show();
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        // Elemento contenedor del calendario en el DOM
+        const calendarEl = document.getElementById('calendarioCCIE');
+        const calendar = new FullCalendar.Calendar(calendarEl, {
+            locale: 'es',                     // Idioma español para días, meses y botones
+            initialView: 'dayGridMonth',      // Vista inicial mensual
+            height: 580,                      // Altura fija del calendario en píxeles
+            headerToolbar: {                  // Controles de navegación y cambio de vista (mes, semana, agenda)
+                left: 'prev,next today',
+                center: 'title',
+                right: 'dayGridMonth,timeGridWeek,listWeek'
+            },
+            events: eventosData,              // Fuente de eventos cargados desde el backend
+            dateClick: function (info) {      // Al hacer clic en un día, abre el modal con esa fecha cargada
+                abrirModalNuevoEvento(info.dateStr);
+            }
+        });
+        calendar.render();
+    });
+</script>
+{% endblock %}  
