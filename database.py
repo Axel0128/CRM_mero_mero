@@ -265,7 +265,7 @@ class DatabaseManager:
                     estatus VARCHAR(50) DEFAULT 'En curso',            -- Situación académica (En curso, Finalizado, etc.)
                     FOREIGN KEY (cliente_id) REFERENCES clientes(id),
                     FOREIGN KEY (curso_id) REFERENCES cursos(id)
-                )"""
+                )""",
                 """CREATE TABLE IF NOT EXISTS constancias (
                     id INT AUTO_INCREMENT PRIMARY KEY,                 -- Identificador único de la constancia
                     folio VARCHAR(50) UNIQUE NOT NULL,                 -- Folio único verificable de la constancia emitida
@@ -299,7 +299,7 @@ class DatabaseManager:
                     enviada_cliente BOOLEAN DEFAULT 0,                 -- Indica si los archivos ya fueron enviados por correo
                     FOREIGN KEY (venta_id) REFERENCES ventas(id),
                     FOREIGN KEY (cliente_id) REFERENCES clientes(id)
-                )"""
+                )""",
 
                 """CREATE TABLE IF NOT EXISTS agenda_eventos (
                     id INT AUTO_INCREMENT PRIMARY KEY,                 -- Identificador único del evento en calendario
@@ -348,7 +348,7 @@ class DatabaseManager:
                 "ALTER TABLE usuarios ADD COLUMN puesto VARCHAR(150) DEFAULT NULL",                 # Puesto/cargo mostrado en la credencial digital
                 "ALTER TABLE usuarios ADD COLUMN telefono VARCHAR(50) DEFAULT NULL",                # Teléfono personal/directo del usuario
                 "ALTER TABLE usuarios ADD COLUMN telefono_empresa VARCHAR(50) DEFAULT NULL",        # Teléfono de oficina/empresa para credencial
-                "ALTER TABLE usuarios ADD COLUMN foto_archivo VARCHAR(255) DEFAULT NULL"            # Nombre de archivo de foto de credencial del usuario
+                "ALTER TABLE usuarios ADD COLUMN foto_archivo VARCHAR(255) DEFAULT NULL",           # Nombre de archivo de foto de credencial del usuario
                 "ALTER TABLE clientes ADD COLUMN puntuacion_recompra INT DEFAULT 0",                # Puntaje de probabilidad de recompra del cliente
                 "ALTER TABLE clientes ADD COLUMN notas_comerciales TEXT DEFAULT NULL",              # Observaciones comerciales de postventa
                 "ALTER TABLE clientes ADD COLUMN razon_social VARCHAR(255) DEFAULT NULL",           # Razón social fiscal guardada para facturación
