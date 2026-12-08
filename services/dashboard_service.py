@@ -243,6 +243,150 @@ class DashboardService:
             'top_cursos': top_cursos
         }
 
+    def obtener_datos_dashboard_web(self, user):
+        """Devuelve datos de Dashboard adaptados al perfil: global para Directivo/Admin/Contador, propio para Asesor."""
+        if user.get('perfil') != 'asesor':
+            return self.obtener_datos_dashboard_admin_web()
+
+        vid = user['id']
+        base_asesor = self.obtener_datos_dashboard_asesor(vid)
+        m_base = base_asesor['metricas']
+
+        urgentes_row = self.db.fetch_one("""
+            SELECT COUNT(*) FROM prospectos
+            WHERE vendedor_id = ? AND estado NOT IN ('Cerrado', 'Papelera')
+              AND proxima_accion IS NOT NULL AND fecha_proxima_accion IS NOT NULL
+              AND DATE(fecha_proxima_accion) <= CURDATE()
+        """, (vid,))
+        prosp_mes_row = self.db.fetch_one("""
+            SELECT COUNT(*) FROM prospectos
+            WHERE vendedor_id = ? AND estado != 'Papelera'
+              AND YEAR(fecha_registro) = YEAR(CURDATE()) AND MONTH(fecha_registro) = MONTH(CURDATE())
+        """, (vid,))
+        ventas_mes_row = self.db.fetch_one("""
+            SELECT COUNT(*), COALESCE(SUM(monto), 0) FROM ventas
+            WHERE vendedor_id = ? AND YEAR(fecha_venta) = YEAR(CURDATE()) AND MONTH(fecha_venta) = MONTH(CURDATE())
+        """, (vid,))
+        cursos_row = self.db.fetch_one("SELECT COUNT(*) FROM cursos")
+
+        meta_ind = float(m_base.get('meta') or 0.0)
+        ingresos_ind = float(m_base.get('ingresos') or 0.0)
+        pct_meta = round((ingresos_ind / meta_ind) * 100, 1) if meta_ind > 0 else 0.0
+
+        metricas = {
+            'activos': m_base['activos'],
+            'historicos': m_base['historicos'],
+            'clientes': m_base['clientes'],
+            'ventas': m_base['ventas'],
+            'ingresos': ingresos_ind,
+            'en_papelera': 0,
+            'total_cursos': cursos_row[0] if cursos_row and cursos_row[0] else 0,
+            'seguimientos_urgentes': urgentes_row[0] if urgentes_row and urgentes_row[0] else 0,
+            'prospectos_mes': prosp_mes_row[0] if prosp_mes_row and prosp_mes_row[0] else 0,
+            'ventas_mes': ventas_mes_row[0] if ventas_mes_row and ventas_mes_row[0] else 0,
+            'ingresos_mes': float(ventas_mes_row[1]) if ventas_mes_row and ventas_mes_row[1] else 0.0,
+            'meta_global': meta_ind,
+            'pct_meta_global': pct_meta,
+            'pct_meta_barra': min(pct_meta, 100.0)
+        }
+
+        meses_ref = self._ultimos_6_meses()
+        etiquetas_meses = [et for _, et in meses_ref]
+
+        prosp_mes_rows = self.db.fetch_all_dict("""
+            SELECT DATE_FORMAT(fecha_registro, '%Y-%m') as mes_key, COUNT(*) as total
+            FROM prospectos
+            WHERE vendedor_id = ? AND estado != 'Papelera' AND fecha_registro IS NOT NULL
+            GROUP BY mes_key
+        """, (vid,))
+        mapa_p = {r['mes_key']: int(r['total']) for r in prosp_mes_rows}
+        prospectos_mensuales = [mapa_p.get(k, 0) for k, _ in meses_ref]
+
+        ventas_mes_rows = self.db.fetch_all_dict("""
+            SELECT DATE_FORMAT(fecha_venta, '%Y-%m') as mes_key, COUNT(*) as num_ventas, COALESCE(SUM(monto), 0) as ingresos
+            FROM ventas
+            WHERE vendedor_id = ? AND fecha_venta IS NOT NULL
+            GROUP BY mes_key
+        """, (vid,))
+        mapa_v = {r['mes_key']: int(r['num_ventas']) for r in ventas_mes_rows}
+        mapa_i = {r['mes_key']: round(float(r['ingresos']), 2) for r in ventas_mes_rows}
+        ventas_mensuales = [mapa_v.get(k, 0) for k, _ in meses_ref]
+        ingresos_mensuales = [mapa_i.get(k, 0.0) for k, _ in meses_ref]
+
+        tipos_rows = self.db.fetch_all_dict("""
+            SELECT COALESCE(NULLIF(TRIM(tipo_prospecto), ''), 'No Asociado') as tipo, COUNT(*) as total
+            FROM prospectos
+            WHERE vendedor_id = ? AND estado != 'Papelera'
+            GROUP BY tipo
+            ORDER BY total DESC
+        """, (vid,))
+        total_tipos = sum(int(r['total']) for r in tipos_rows)
+        tipos_distribucion = [{
+            'tipo': r['tipo'],
+            'total': int(r['total']),
+            'porcentaje': round((int(r['total']) / total_tipos) * 100) if total_tipos > 0 else 0
+        } for r in tipos_rows]
+
+        estados_rows = self.db.fetch_all_dict("""
+            SELECT estado, COUNT(*) as total
+            FROM prospectos
+            WHERE vendedor_id = ? AND estado != 'Papelera'
+            GROUP BY estado
+        """, (vid,))
+        mapa_est = {r['estado']: int(r['total']) for r in estados_rows}
+        cerrados = mapa_est.get('Cerrado', 0)
+        tasa_conv = round((cerrados / metricas['historicos']) * 100, 1) if metricas['historicos'] > 0 else 0.0
+
+        embudo = {
+            'etapas': [
+                {'nombre': 'Nuevos', 'cantidad': mapa_est.get('Nuevo', 0), 'color': '#103B32'},
+                {'nombre': 'Contactados', 'cantidad': mapa_est.get('Contactado', 0), 'color': '#20574B'},
+                {'nombre': 'En Seguimiento', 'cantidad': mapa_est.get('En seguimiento', 0), 'color': '#649474'},
+                {'nombre': 'Negociación', 'cantidad': mapa_est.get('Negociación', 0), 'color': '#086B0C'},
+                {'nombre': 'Cerrados (Clientes)', 'cantidad': cerrados, 'color': '#4CAF50'}
+            ],
+            'tasa_conversion': tasa_conv,
+            'total_historicos': metricas['historicos']
+        }
+
+        top_cursos = self.db.fetch_all_dict("""
+            SELECT cur.nombre, COUNT(v.id) as num_ventas, COALESCE(SUM(v.monto), 0) as ingresos
+            FROM ventas v
+            JOIN cursos cur ON v.curso_id = cur.id
+            WHERE v.vendedor_id = ?
+            GROUP BY cur.id, cur.nombre
+            ORDER BY num_ventas DESC, ingresos DESC
+            LIMIT 5
+        """, (vid,))
+        for c in top_cursos:
+            c['ingresos_num'] = float(c['ingresos'] or 0.0)
+
+        ultimos = self.db.fetch_all_dict("""
+            SELECT p.id, p.nombre, p.apellido_paterno, p.estado, p.tipo_prospecto,
+                   u.nombre as vendedor, DATE_FORMAT(p.fecha_registro, '%d/%m/%Y') as fecha_fmt
+            FROM prospectos p
+            LEFT JOIN usuarios u ON p.vendedor_id = u.id
+            WHERE p.vendedor_id = ? AND p.estado NOT IN ('Cerrado', 'Papelera')
+            ORDER BY p.id DESC
+            LIMIT 8
+        """, (vid,))
+
+        return {
+            'metricas': metricas,
+            'ventas_vendedores': [],
+            'ultimos_prospectos': ultimos,
+            'graficas': {
+                'meses': etiquetas_meses,
+                'prospectos_mensuales': prospectos_mensuales,
+                'ventas_mensuales': ventas_mensuales,
+                'ingresos_mensuales': ingresos_mensuales,
+                'tipos': tipos_distribucion,
+                'total_tipos': total_tipos
+            },
+            'embudo': embudo,
+            'top_cursos': top_cursos
+        }
+
     def obtener_datos_inicio_web(self, user):
         """Devuelve la información consolidada para la pantalla de Inicio (index) del usuario logueado."""
         es_asesor = user.get('perfil') == 'asesor'
@@ -263,38 +407,42 @@ class DashboardService:
         iniciales_u = (partes_u[0][0] + partes_u[1][0]).upper() if len(partes_u) > 1 else nombre_u[:2].upper()
         perfil_u = (u_db.get('perfil') or user['perfil'] or 'asesor').lower()
         puestos_default = {
-            'administrador': 'Administrador General',
+            'administrador': 'Administrador (Pruebas)',
             'directivo': 'Directivo CCIE',
-            'asesor': 'Asesor Inmobiliario'
+            'asesor': 'Asesor Inmobiliario',
+            'contador': 'Contador / Facturación',
+            'cursos': 'Coordinación de Cursos'
         }
         puesto_u = (u_db.get('puesto') or '').strip() or puestos_default.get(perfil_u, 'Colaborador CCIE')
 
-        # 2. Agenda de seguimientos programados (prioriza hoy y atrasados; si no hay, muestra próximos)
-        filtro_v = "AND p.vendedor_id = ?" if es_asesor else ""
-        params_v = (vendedor_id,) if es_asesor else ()
+        # 2. Agenda de seguimientos programados (para roles comerciales: admin, directivo, asesor)
+        seguimientos = []
+        if perfil_u in ('administrador', 'directivo', 'asesor'):
+            filtro_v = "AND p.vendedor_id = ?" if es_asesor else ""
+            params_v = (vendedor_id,) if es_asesor else ()
 
-        seguimientos = self.db.fetch_all_dict(f"""
-            SELECT p.id, p.nombre, p.apellido_paterno, p.proxima_accion, p.estado,
-                   COALESCE(u.nombre, 'Sin asignar') as asesor_nombre,
-                   DATE_FORMAT(p.fecha_proxima_accion, '%d/%m/%Y %H:%i') as fecha_hora_fmt,
-                   DATE_FORMAT(p.fecha_proxima_accion, '%H:%i hrs.') as hora_fmt,
-                   CASE
-                       WHEN DATE(p.fecha_proxima_accion) < CURDATE() THEN 'ATRASADO'
-                       WHEN DATE(p.fecha_proxima_accion) = CURDATE() THEN 'HOY'
-                       ELSE 'PRÓXIMO'
-                   END as urgencia
-            FROM prospectos p
-            LEFT JOIN usuarios u ON p.vendedor_id = u.id
-            WHERE p.estado NOT IN ('Cerrado', 'Papelera')
-              AND p.proxima_accion IS NOT NULL
-              AND p.fecha_proxima_accion IS NOT NULL
-              {filtro_v}
-            ORDER BY p.fecha_proxima_accion ASC
-            LIMIT 5
-        """, params_v)
-        
-        for s in seguimientos:
-            s['prospecto_nombre'] = f"{s['nombre']} {s.get('apellido_paterno') or ''}".strip()
+            seguimientos = self.db.fetch_all_dict(f"""
+                SELECT p.id, p.nombre, p.apellido_paterno, p.proxima_accion, p.estado,
+                       COALESCE(u.nombre, 'Sin asignar') as asesor_nombre,
+                       DATE_FORMAT(p.fecha_proxima_accion, '%d/%m/%Y %H:%i') as fecha_hora_fmt,
+                       DATE_FORMAT(p.fecha_proxima_accion, '%H:%i hrs.') as hora_fmt,
+                       CASE
+                           WHEN DATE(p.fecha_proxima_accion) < CURDATE() THEN 'ATRASADO'
+                           WHEN DATE(p.fecha_proxima_accion) = CURDATE() THEN 'HOY'
+                           ELSE 'PRÓXIMO'
+                       END as urgencia
+                FROM prospectos p
+                LEFT JOIN usuarios u ON p.vendedor_id = u.id
+                WHERE p.estado NOT IN ('Cerrado', 'Papelera')
+                  AND p.proxima_accion IS NOT NULL
+                  AND p.fecha_proxima_accion IS NOT NULL
+                  {filtro_v}
+                ORDER BY p.fecha_proxima_accion ASC
+                LIMIT 5
+            """, params_v)
+
+            for s in seguimientos:
+                s['prospecto_nombre'] = f"{s['nombre']} {s.get('apellido_paterno') or ''}".strip()
 
         # 3. Meta de ingresos vs Logrado vs Faltante
         if es_asesor:
@@ -325,9 +473,86 @@ class DashboardService:
             c_act_row = self.db.fetch_one("SELECT COUNT(*) FROM clientes")
 
         cursos_row = self.db.fetch_one("SELECT COUNT(*) FROM cursos")
+        cursos_venta_row = self.db.fetch_one("SELECT COUNT(*) FROM cursos WHERE COALESCE(estatus, 'En venta') = 'En venta'")
         papelera_row = self.db.fetch_one("SELECT COUNT(*) FROM prospectos WHERE estado = 'Papelera'")
         usuarios_tot_row = self.db.fetch_one("SELECT COUNT(*) FROM usuarios")
-        ventas_tot_row = self.db.fetch_one("SELECT COUNT(*) FROM ventas")
+        ventas_tot_row = (
+            self.db.fetch_one("SELECT COUNT(*) FROM ventas WHERE vendedor_id = ?", (vendedor_id,))
+            if es_asesor else
+            self.db.fetch_one("SELECT COUNT(*) FROM ventas")
+        )
+
+        # Métricas de Facturación (para Contador, Directivo, Admin y Asesor)
+        if es_asesor:
+            fac_pend_row = self.db.fetch_one(
+                """SELECT COUNT(*) FROM facturas f
+                   JOIN ventas v ON f.venta_id = v.id
+                   JOIN clientes c ON f.cliente_id = c.id
+                   WHERE f.estatus = 'Solicitada' AND (v.vendedor_id = ? OR c.vendedor_id = ?)""",
+                (vendedor_id, vendedor_id)
+            )
+            fac_timb_row = self.db.fetch_one(
+                """SELECT COUNT(*) FROM facturas f
+                   JOIN ventas v ON f.venta_id = v.id
+                   JOIN clientes c ON f.cliente_id = c.id
+                   WHERE f.estatus = 'Timbrada' AND (v.vendedor_id = ? OR c.vendedor_id = ?)""",
+                (vendedor_id, vendedor_id)
+            )
+            con_emit_row = self.db.fetch_one(
+                """SELECT COUNT(*) FROM constancias con
+                   JOIN clientes c ON con.cliente_id = c.id
+                   LEFT JOIN ventas v ON con.venta_id = v.id
+                   WHERE (c.vendedor_id = ? OR v.vendedor_id = ?)""",
+                (vendedor_id, vendedor_id)
+            )
+            con_env_row = self.db.fetch_one(
+                """SELECT COUNT(*) FROM constancias con
+                   JOIN clientes c ON con.cliente_id = c.id
+                   LEFT JOIN ventas v ON con.venta_id = v.id
+                   WHERE con.enviado_correo = 1 AND (c.vendedor_id = ? OR v.vendedor_id = ?)""",
+                (vendedor_id, vendedor_id)
+            )
+        else:
+            fac_pend_row = self.db.fetch_one("SELECT COUNT(*) FROM facturas WHERE estatus = 'Solicitada'")
+            fac_timb_row = self.db.fetch_one("SELECT COUNT(*) FROM facturas WHERE estatus = 'Timbrada'")
+            con_emit_row = self.db.fetch_one("SELECT COUNT(*) FROM constancias")
+            con_env_row = self.db.fetch_one("SELECT COUNT(*) FROM constancias WHERE enviado_correo = 1")
+
+        inscripciones_row = self.db.fetch_one("SELECT COUNT(*) FROM ventas")
+        ventas_sin_con_row = self.db.fetch_one("""
+            SELECT COUNT(*) FROM ventas v
+            LEFT JOIN constancias con ON con.venta_id = v.id
+            WHERE con.id IS NULL
+        """)
+
+        # Listas rápidas específicas para Inicio de Contador y Cursos
+        facturas_pendientes_lista = []
+        if perfil_u == 'contador':
+            facturas_pendientes_lista = self.db.fetch_all_dict("""
+                SELECT f.id, f.razon_social, f.rfc, f.estatus, f.enviada_cliente,
+                       cur.nombre as curso_nombre, v.monto,
+                       DATE_FORMAT(f.fecha_solicitud, '%d/%m/%Y %H:%i') as fecha_fmt
+                FROM facturas f
+                JOIN ventas v ON f.venta_id = v.id
+                JOIN cursos cur ON v.curso_id = cur.id
+                ORDER BY FIELD(f.estatus, 'Solicitada', 'Timbrada', 'Cancelada'), f.id DESC
+                LIMIT 5
+            """)
+
+        cursos_resumen_lista = []
+        if perfil_u == 'cursos':
+            cursos_resumen_lista = self.db.fetch_all_dict("""
+                SELECT cur.id, cur.nombre, cur.tipo,
+                       COALESCE(cur.modalidad, 'Virtual') as modalidad,
+                       COALESCE(cur.estatus, 'En venta') as estatus,
+                       COALESCE(cur.cupo_minimo, 15) as cupo_minimo,
+                       COUNT(v.id) as inscritos
+                FROM cursos cur
+                LEFT JOIN ventas v ON cur.id = v.curso_id
+                GROUP BY cur.id
+                ORDER BY inscritos DESC, cur.id DESC
+                LIMIT 5
+            """)
 
         faltante = max(0.0, meta_total - logrado)
         pct_meta = round((logrado / meta_total) * 100) if meta_total > 0 else 0
@@ -396,13 +621,22 @@ class DashboardService:
                 'meses': etiquetas_meses,
                 'ingresos': ingresos_mensuales
             },
+            'facturas_pendientes_lista': facturas_pendientes_lista,
+            'cursos_resumen_lista': cursos_resumen_lista,
             'resumen': {
                 'prospectos_activos': int(p_act_row[0]) if p_act_row and p_act_row[0] else 0,
                 'clientes_activos': int(c_act_row[0]) if c_act_row and c_act_row[0] else 0,
                 'cursos_catalogo': int(cursos_row[0]) if cursos_row and cursos_row[0] else 0,
+                'cursos_en_venta': int(cursos_venta_row[0]) if cursos_venta_row and cursos_venta_row[0] else 0,
                 'usuarios_totales': int(usuarios_tot_row[0]) if usuarios_tot_row and usuarios_tot_row[0] else 0,
                 'ventas_totales': int(ventas_tot_row[0]) if ventas_tot_row and ventas_tot_row[0] else 0,
-                'en_papelera': int(papelera_row[0]) if papelera_row and papelera_row[0] else 0
+                'en_papelera': int(papelera_row[0]) if papelera_row and papelera_row[0] else 0,
+                'facturas_pendientes': int(fac_pend_row[0]) if fac_pend_row and fac_pend_row[0] else 0,
+                'facturas_timbradas': int(fac_timb_row[0]) if fac_timb_row and fac_timb_row[0] else 0,
+                'constancias_emitidas': int(con_emit_row[0]) if con_emit_row and con_emit_row[0] else 0,
+                'constancias_enviadas': int(con_env_row[0]) if con_env_row and con_env_row[0] else 0,
+                'constancias_pendientes': int(ventas_sin_con_row[0]) if ventas_sin_con_row and ventas_sin_con_row[0] else 0,
+                'total_inscripciones': int(inscripciones_row[0]) if inscripciones_row and inscripciones_row[0] else 0
             }
         }
 

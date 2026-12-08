@@ -10,16 +10,19 @@ class VentasService:
     def __init__(self, db_manager):
         self.db = db_manager
 
-    def obtener_ventas(self):
-        return self.db.fetch_all_dict("""
+    def obtener_ventas(self, vendedor_id=None):
+        filtro = "WHERE v.vendedor_id = ?" if vendedor_id is not None else ""
+        params = (vendedor_id,) if vendedor_id is not None else ()
+        return self.db.fetch_all_dict(f"""
             SELECT v.id, c.numero_alumno, c.nombre as cliente, cur.nombre as curso, u.nombre as vendedor,
-                   v.fecha_venta, v.descuento, v.monto
+                   v.fecha_venta, v.descuento, v.monto, v.vendedor_id
             FROM ventas v
             JOIN clientes c ON v.cliente_id = c.id
             JOIN cursos cur ON v.curso_id = cur.id
             JOIN usuarios u ON v.vendedor_id = u.id
+            {filtro}
             ORDER BY v.fecha_venta DESC
-        """)
+        """, params)
 
     @staticmethod
     def calcular_precio_final(precio_base, texto_descuento):

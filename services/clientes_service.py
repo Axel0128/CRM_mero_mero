@@ -74,9 +74,14 @@ class ClientesService:
 
         return clientes
 
-    def obtener_todos_clientes_basico(self):
+    def obtener_todos_clientes_basico(self, vendedor_id=None):
+        if vendedor_id is not None:
+            return self.db.fetch_all_dict(
+                "SELECT id, numero_alumno, nombre, tipo_cliente, prospecto_id, vendedor_id FROM clientes WHERE vendedor_id = ? ORDER BY nombre",
+                (vendedor_id,)
+            )
         return self.db.fetch_all_dict(
-            "SELECT id, numero_alumno, nombre, tipo_cliente, prospecto_id FROM clientes"
+            "SELECT id, numero_alumno, nombre, tipo_cliente, prospecto_id, vendedor_id FROM clientes ORDER BY nombre"
         )
 
     def obtener_cliente_por_numero(self, numero_alumno):
@@ -137,12 +142,19 @@ class ClientesService:
             'cursos': cursos
         }
 
-    def obtener_clientes_detalle_web(self):
-        """Devuelve todos los clientes con métricas, vendedor, sección y su historial de cursos para la vista web."""
-        clientes = self.db.fetch_all_dict("""
+    def obtener_clientes_detalle_web(self, vendedor_id=None):
+        """Devuelve clientes con métricas, vendedor, sección, datos fiscales e historial de cursos para la vista web."""
+        filtro_v = "WHERE c.vendedor_id = ?" if vendedor_id is not None else ""
+        params_v = (vendedor_id,) if vendedor_id is not None else ()
+
+        clientes = self.db.fetch_all_dict(f"""
             SELECT c.id, c.numero_alumno, c.nombre, c.telefono, c.correo, c.direccion,
                    c.fecha_nacimiento, c.edad, c.grado_estudios, c.rfc, c.vendedor_id,
                    c.prospecto_id, c.tipo_cliente, c.numero_seccion, c.nombre_seccion,
+                   COALESCE(c.razon_social, '') as razon_social,
+                   COALESCE(c.regimen_fiscal, '') as regimen_fiscal,
+                   COALESCE(c.codigo_postal, '') as codigo_postal,
+                   COALESCE(c.uso_cfdi, '') as uso_cfdi,
                    DATE_FORMAT(c.fecha_conversion, '%d/%m/%Y') as fecha_alta_fmt,
                    u.nombre as vendedor_nombre,
                    COUNT(v.id) as num_cursos,
@@ -150,9 +162,10 @@ class ClientesService:
             FROM clientes c
             LEFT JOIN usuarios u ON c.vendedor_id = u.id
             LEFT JOIN ventas v ON c.id = v.cliente_id
+            {filtro_v}
             GROUP BY c.id
             ORDER BY c.id DESC
-        """)
+        """, params_v)
 
         ventas_rows = self.db.fetch_all_dict("""
             SELECT v.cliente_id, cur.nombre as curso_nombre, cur.tipo as curso_tipo,

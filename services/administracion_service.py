@@ -124,18 +124,14 @@ class AdministracionService:
     # =========================================================================
     # 2. CONSTANCIAS PDF (GENERACIÓN + QR + ENVÍO DIRECTO POR CORREO)
     # =========================================================================
-    def obtener_constancias(self):
+    def obtener_constancias(self, vendedor_id=None):
         """
-        Lista todas las constancias emitidas ordenadas de la más reciente a la más antigua.
-
-        Columnas SQL consultadas (`constancias` + `clientes` + `cursos`):
-        - `con.*`: id, folio, cliente_id, curso_id, venta_id, horas_acreditadas, archivo_pdf,
-          fecha_emision, enviado_correo, fecha_envio.
-        - `c.numero_alumno`, `c.nombre` (`cliente_nombre`), `c.correo` (`cliente_correo`), `c.telefono` (`cliente_telefono`).
-        - `cur.nombre` (`curso_nombre`).
-        - `fecha_emision_fmt`, `fecha_envio_fmt`: Fechas formateadas en `dd/mm/YYYY HH:MM`.
+        Lista constancias emitidas ordenadas de la más reciente a la más antigua.
+        Si se indica `vendedor_id`, devuelve únicamente las de clientes/ventas de ese asesor.
         """
-        return self.db.fetch_all_dict("""
+        filtro = "WHERE (c.vendedor_id = ? OR v_rel.vendedor_id = ?)" if vendedor_id is not None else ""
+        params = (vendedor_id, vendedor_id) if vendedor_id is not None else ()
+        return self.db.fetch_all_dict(f"""
             SELECT con.*, c.numero_alumno, c.nombre as cliente_nombre, c.correo as cliente_correo,
                    c.telefono as cliente_telefono, cur.nombre as curso_nombre,
                    DATE_FORMAT(con.fecha_emision, '%d/%m/%Y %H:%i') as fecha_emision_fmt,
@@ -143,19 +139,19 @@ class AdministracionService:
             FROM constancias con
             JOIN clientes c ON con.cliente_id = c.id
             JOIN cursos cur ON con.curso_id = cur.id
+            LEFT JOIN ventas v_rel ON con.venta_id = v_rel.id
+            {filtro}
             ORDER BY con.id DESC
-        """)
+        """, params)
 
-    def obtener_ventas_sin_constancia(self):
+    def obtener_ventas_sin_constancia(self, vendedor_id=None):
         """
         Obtiene las ventas que aún no tienen una constancia generada (`constancias.id IS NULL`).
-
-        Columnas SQL consultadas (`ventas` + `clientes` + `cursos`):
-        - `v.id` (`venta_id`), `v.cliente_id`, `v.curso_id`, `c.numero_alumno`,
-          `c.nombre` (`cliente_nombre`), `c.correo`, `cur.nombre` (`curso_nombre`),
-          `cur.duracion`, `fecha_venta_fmt` (`dd/mm/YYYY`).
+        Si se indica `vendedor_id`, filtra únicamente ventas de ese asesor.
         """
-        return self.db.fetch_all_dict("""
+        filtro = "AND (v.vendedor_id = ? OR c.vendedor_id = ?)" if vendedor_id is not None else ""
+        params = (vendedor_id, vendedor_id) if vendedor_id is not None else ()
+        return self.db.fetch_all_dict(f"""
             SELECT v.id as venta_id, v.cliente_id, v.curso_id,
                    c.numero_alumno, c.nombre as cliente_nombre, c.correo,
                    cur.nombre as curso_nombre, cur.duracion,
@@ -165,8 +161,9 @@ class AdministracionService:
             JOIN cursos cur ON v.curso_id = cur.id
             LEFT JOIN constancias con ON con.venta_id = v.id
             WHERE con.id IS NULL
+              {filtro}
             ORDER BY v.fecha_venta DESC
-        """)
+        """, params)
 
     def _generar_folio_constancia(self):
         """Genera el folio institucional consecutivo anual con formato `CCIE-YYYY-NNNN`."""
@@ -361,42 +358,35 @@ class AdministracionService:
     # =========================================================================
     # 3. FACTURACIÓN (CONTROL DE SOLICITUDES + CARGA Y ENVÍO DE PDF/XML)
     # =========================================================================
-    def obtener_facturas(self):
+    def obtener_facturas(self, vendedor_id=None):
         """
-        Obtiene todas las solicitudes y facturas CFDI ordenadas por estatus ('Solicitada', 'Timbrada', 'Cancelada').
-
-        Columnas SQL consultadas (`facturas` + `clientes` + `ventas` + `cursos`):
-        - `f.*`: id, venta_id, cliente_id, rfc, razon_social, regimen_fiscal, codigo_postal,
-          uso_cfdi, forma_pago, estatus, folio_fiscal_uuid, archivo_pdf, archivo_xml,
-          fecha_solicitud, fecha_timbrado, enviada_cliente.
-        - `c.numero_alumno`, `c.nombre` (`cliente_nombre`), `c.correo` (`cliente_correo`).
-        - `cur.nombre` (`curso_nombre`), `v.monto`.
-        - `fecha_solicitud_fmt`, `fecha_timbrado_fmt`: Fechas en formato `dd/mm/YYYY HH:MM`.
+        Obtiene solicitudes y facturas CFDI ordenadas por estatus ('Solicitada', 'Timbrada', 'Cancelada').
+        Si se indica `vendedor_id`, devuelve únicamente facturas de ventas/clientes de ese asesor.
         """
-        return self.db.fetch_all_dict("""
+        filtro = "WHERE (v.vendedor_id = ? OR c.vendedor_id = ?)" if vendedor_id is not None else ""
+        params = (vendedor_id, vendedor_id) if vendedor_id is not None else ()
+        return self.db.fetch_all_dict(f"""
             SELECT f.*, c.numero_alumno, c.nombre as cliente_nombre, c.correo as cliente_correo,
-                   cur.nombre as curso_nombre, v.monto,
+                   cur.nombre as curso_nombre, v.monto, v.vendedor_id,
                    DATE_FORMAT(f.fecha_solicitud, '%d/%m/%Y %H:%i') as fecha_solicitud_fmt,
                    DATE_FORMAT(f.fecha_timbrado, '%d/%m/%Y %H:%i') as fecha_timbrado_fmt
             FROM facturas f
             JOIN clientes c ON f.cliente_id = c.id
             JOIN ventas v ON f.venta_id = v.id
             JOIN cursos cur ON v.curso_id = cur.id
+            {filtro}
             ORDER BY FIELD(f.estatus, 'Solicitada', 'Timbrada', 'Cancelada'), f.id DESC
-        """)
+        """, params)
 
-    def obtener_ventas_facturables(self):
+    def obtener_ventas_facturables(self, vendedor_id=None):
         """
         Lista las ventas que aún no tienen solicitud de factura registrada (`facturas.id IS NULL`),
         incluyendo los datos fiscales preexistentes en el expediente del cliente.
-
-        Columnas SQL consultadas (`ventas` + `clientes` + `cursos`):
-        - `v.id` (`venta_id`), `v.cliente_id`, `v.monto`, `c.numero_alumno`, `c.nombre` (`cliente_nombre`),
-          `c.rfc`, `c.razon_social`, `c.regimen_fiscal`, `c.codigo_postal`, `c.uso_cfdi`,
-          `cur.nombre` (`curso_nombre`), `fecha_fmt` (`dd/mm/YYYY`).
         """
-        return self.db.fetch_all_dict("""
-            SELECT v.id as venta_id, v.cliente_id, v.monto,
+        filtro = "AND (v.vendedor_id = ? OR c.vendedor_id = ?)" if vendedor_id is not None else ""
+        params = (vendedor_id, vendedor_id) if vendedor_id is not None else ()
+        return self.db.fetch_all_dict(f"""
+            SELECT v.id as venta_id, v.cliente_id, v.monto, v.vendedor_id,
                    c.numero_alumno, c.nombre as cliente_nombre, c.rfc, c.razon_social,
                    c.regimen_fiscal, c.codigo_postal, c.uso_cfdi,
                    cur.nombre as curso_nombre,
@@ -406,8 +396,9 @@ class AdministracionService:
             JOIN cursos cur ON v.curso_id = cur.id
             LEFT JOIN facturas f ON f.venta_id = v.id
             WHERE f.id IS NULL
+              {filtro}
             ORDER BY v.fecha_venta DESC
-        """)
+        """, params)
 
     def solicitar_factura(self, data):
         """
@@ -568,14 +559,14 @@ class AdministracionService:
         - fecha_fmt (str): Fecha y hora legible en formato `dd/mm/YYYY HH:MM`.
         - origen (str): Fuente del evento ('manual' o 'prospecto').
         """
-        es_asesor = perfil == "asesor"
-        filtro_ev = "WHERE (e.usuario_id = ? OR e.visibilidad = 'Equipo')" if es_asesor else ""
-        params_ev = (usuario_id,) if es_asesor else ()
+        ver_todos_eventos = perfil in ("administrador", "directivo")
+        filtro_ev = "" if ver_todos_eventos else "WHERE (e.usuario_id = ? OR e.visibilidad = 'Equipo')"
+        params_ev = () if ver_todos_eventos else (usuario_id,)
 
         eventos_manuales = self.db.fetch_all_dict(f"""
             SELECT e.id, e.titulo, e.categoria, e.descripcion,
-                   DATE_FORMAT(e.fecha_inicio, '%Y-%m-%dT%H:%i:%s') as start,
-                   DATE_FORMAT(COALESCE(e.fecha_fin, DATE_ADD(e.fecha_inicio, INTERVAL 1 HOUR)), '%Y-%m-%dT%H:%i:%s') as end,
+                   DATE_FORMAT(e.fecha_inicio, '%Y-%m-%dT%H:%i:%S') as start,
+                   DATE_FORMAT(COALESCE(e.fecha_fin, DATE_ADD(e.fecha_inicio, INTERVAL 1 HOUR)), '%Y-%m-%dT%H:%i:%S') as end,
                    DATE_FORMAT(e.fecha_inicio, '%d/%m/%Y %H:%i') as fecha_fmt,
                    e.visibilidad, e.completado,
                    u.nombre as responsable,
@@ -614,40 +605,41 @@ class AdministracionService:
                 "origen": "manual"                               # Origen tabla agenda_eventos
             })
 
-        # Sincronizar automáticamente las próximas acciones programadas en Prospectos
-        filtro_pr = "AND p.vendedor_id = ?" if es_asesor else ""
-        params_pr = (usuario_id,) if es_asesor else ()
-        seguimientos = self.db.fetch_all_dict(f"""
-            SELECT p.id, p.nombre, p.apellido_paterno, p.proxima_accion,
-                   DATE_FORMAT(p.fecha_proxima_accion, '%Y-%m-%dT%H:%i:%s') as start,
-                   DATE_FORMAT(DATE_ADD(p.fecha_proxima_accion, INTERVAL 30 MINUTE), '%Y-%m-%dT%H:%i:%s') as end,
-                   DATE_FORMAT(p.fecha_proxima_accion, '%d/%m/%Y %H:%i') as fecha_fmt,
-                   u.nombre as responsable
-            FROM prospectos p
-            LEFT JOIN usuarios u ON p.vendedor_id = u.id
-            WHERE p.fecha_proxima_accion IS NOT NULL
-              AND p.estado NOT IN ('Cerrado', 'Papelera')
-              {filtro_pr}
-        """, params_pr)
+        # Sincronizar automáticamente las próximas acciones programadas en Prospectos (solo roles comerciales)
+        if perfil in ("administrador", "directivo", "asesor"):
+            filtro_pr = "AND p.vendedor_id = ?" if perfil == "asesor" else ""
+            params_pr = (usuario_id,) if perfil == "asesor" else ()
+            seguimientos = self.db.fetch_all_dict(f"""
+                SELECT p.id, p.nombre, p.apellido_paterno, p.proxima_accion,
+                       DATE_FORMAT(p.fecha_proxima_accion, '%Y-%m-%dT%H:%i:%S') as start,
+                       DATE_FORMAT(DATE_ADD(p.fecha_proxima_accion, INTERVAL 30 MINUTE), '%Y-%m-%dT%H:%i:%S') as end,
+                       DATE_FORMAT(p.fecha_proxima_accion, '%d/%m/%Y %H:%i') as fecha_fmt,
+                       u.nombre as responsable
+                FROM prospectos p
+                LEFT JOIN usuarios u ON p.vendedor_id = u.id
+                WHERE p.fecha_proxima_accion IS NOT NULL
+                  AND p.estado NOT IN ('Cerrado', 'Papelera')
+                  {filtro_pr}
+            """, params_pr)
 
-        for seg in seguimientos:
-            nombre_p = f"{seg['nombre']} {seg.get('apellido_paterno') or ''}".strip()
-            resultado.append({
-                "id": f"seg_{seg['id']}",                                                  # ID único de seguimiento
-                "db_id": seg["id"],                                                        # ID en tabla prospectos
-                "title": f"[Seguimiento] {seg['proxima_accion']}: {nombre_p}",             # Título visible en calendario
-                "titulo_limpio": f"{seg['proxima_accion']} - {nombre_p}",                  # Título compacto
-                "start": seg["start"],                                                     # Inicio ISO-8601
-                "end": seg["end"],                                                         # Fin ISO-8601 (+30 min)
-                "color": "#15803D",                                                        # Verde institucional de seguimiento
-                "categoria": "Seguimiento Prospecto",                                      # Categoría fija de CRM
-                "descripcion": f"Acción comercial programada en ficha de prospecto ({nombre_p}).",
-                "responsable": seg.get("responsable") or "Sin asignar",                    # Asesor asignado al prospecto
-                "visibilidad": "CRM",                                                      # Origen interno CRM
-                "completado": False,                                                       # Pendiente mientras siga en agenda
-                "fecha_fmt": seg["fecha_fmt"],                                             # Fecha legible dd/mm/YYYY HH:MM
-                "origen": "prospecto"                                                      # Origen tabla prospectos
-            })
+            for seg in seguimientos:
+                nombre_p = f"{seg['nombre']} {seg.get('apellido_paterno') or ''}".strip()
+                resultado.append({
+                    "id": f"seg_{seg['id']}",
+                    "db_id": seg["id"],
+                    "title": f"[Seguimiento] {seg['proxima_accion']}: {nombre_p}",
+                    "titulo_limpio": f"{seg['proxima_accion']} - {nombre_p}",
+                    "start": seg["start"],
+                    "end": seg["end"],
+                    "color": "#15803D",
+                    "categoria": "Seguimiento Prospecto",
+                    "descripcion": f"Acción comercial programada en ficha de prospecto ({nombre_p}).",
+                    "responsable": seg.get("responsable") or "Sin asignar",
+                    "visibilidad": "CRM",
+                    "completado": False,
+                    "fecha_fmt": seg["fecha_fmt"],
+                    "origen": "prospecto"
+                })
 
         return resultado
 

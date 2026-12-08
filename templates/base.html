@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -9,210 +10,293 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
     {% block extra_head %}{% endblock %}
 </head>
+
 <body>
 
-{% set partes = user.nombre.split() %}
-{% if partes|length > 1 %}
-{% set iniciales = (partes[0][0] ~ partes[1][0])|upper %}
-{% else %}
-{% set iniciales = user.nombre[:2]|upper %}
-{% endif %}
+    {% set partes = user.nombre.split() %}
+    {% if partes|length > 1 %}
+    {% set iniciales = (partes[0][0] ~ partes[1][0])|upper %}
+    {% else %}
+    {% set iniciales = user.nombre[:2]|upper %}
+    {% endif %}
 
-<div class="d-flex vh-100 overflow-hidden">
+    {% set perfil = user.perfil %}
 
-    <!-- ==================== 1. MENÚ LATERAL IZQUIERDO ==================== -->
-    <aside class="sidebar-ccie text-white d-flex flex-column">
+    <div class="d-flex vh-100 overflow-hidden">
 
-        <!-- Encabezado con logotipo CCIE y botón para colapsar/expandir menú -->
-        <div class="sidebar-brand">
-            <div class="sidebar-brand-left">
-                <svg class="sidebar-logo-svg" width="36" height="36" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <polygon points="24,3 44,14.5 24,26 4,14.5" fill="#18A066"/>
-                    <polygon points="4,14.5 24,26 24,45 4,33.5" fill="#0B6148"/>
-                    <polygon points="24,26 44,37.5 24,45" fill="#23B876"/>
-                </svg>
-                <div class="lh-sm sidebar-hide-collapsed">
-                    <div class="fw-bold text-white sidebar-brand-title">CRM</div>
-                    <div class="sidebar-brand-subtitle">Inmobiliario CCIE</div>
+        <!-- ==================== 1. MENÚ LATERAL IZQUIERDO (DINÁMICO POR LOS 5 ROLES) ==================== -->
+        <aside class="sidebar-ccie text-white d-flex flex-column">
+
+            <!-- Encabezado con logotipo CCIE y botón para colapsar/expandir menú -->
+            <div class="sidebar-brand">
+                <div class="sidebar-brand-left">
+                    <svg class="sidebar-logo-svg" width="36" height="36" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <polygon points="24,3 44,14.5 24,26 4,14.5" fill="#18A066" />
+                        <polygon points="4,14.5 24,26 24,45 4,33.5" fill="#0B6148" />
+                        <polygon points="24,26 44,37.5 24,45" fill="#23B876" />
+                    </svg>
+                    <div class="lh-sm sidebar-hide-collapsed">
+                        <div class="fw-bold text-white sidebar-brand-title">CRM</div>
+                        <div class="sidebar-brand-subtitle">Inmobiliario CCIE</div>
+                    </div>
                 </div>
-            </div>
-            <button type="button" class="btn-sidebar-toggle" onclick="toggleSidebarCCIE()" title="Contraer / Expandir menú">
-                <i class="bi bi-layout-sidebar-inset"></i>
-            </button>
-        </div>
-
-        <!-- Menú desplegable por secciones -->
-        <nav class="nav flex-column flex-nowrap nav-pills gap-1 px-2 py-2 flex-grow-1 overflow-y-auto sidebar-nav-scroll">
-
-            <a href="/inicio" class="nav-link {% if request.path in ['/inicio', '/panel'] %}active{% endif %}" title="Inicio">
-                <i class="bi bi-house-door"></i>
-                <span class="sidebar-hide-collapsed">Inicio</span>
-            </a>
-
-            <a href="/calendario" class="nav-link {% if request.path.startswith('/calendario') %}active{% endif %}" title="Calendario">
-                <i class="bi bi-calendar3"></i>
-                <span class="sidebar-hide-collapsed">Calendario</span>
-            </a>
-
-            <!-- Grupo 1: Comercial -->
-            <button class="sidebar-group-btn sidebar-hide-collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#menuComercial" aria-expanded="true">
-                <span>Comercial</span>
-                <i class="bi bi-chevron-down chevron-icon"></i>
-            </button>
-            <div class="collapse show" id="menuComercial">
-                <div class="d-flex flex-column gap-1">
-                    <a href="/prospectos" class="nav-link {% if request.path.startswith('/prospectos') %}active{% endif %}" title="Prospectos">
-                        <i class="bi bi-people"></i>
-                        <span class="sidebar-hide-collapsed">{% if user.perfil == 'asesor' %}Mis Prospectos{% else %}Prospectos{% endif %}</span>
-                    </a>
-                    <a href="{% if user.perfil == 'administrador' %}/clientes{% else %}#{% endif %}" class="nav-link {% if request.path.startswith('/clientes') %}active{% endif %}" title="Clientes">
-                        <i class="bi bi-person-check"></i>
-                        <span class="sidebar-hide-collapsed">{% if user.perfil == 'asesor' %}Mis Clientes{% else %}Clientes{% endif %}</span>
-                    </a>
-                    <a href="/clasificaciones" class="nav-link {% if request.path.startswith('/clasificaciones') %}active{% endif %}" title="Clasificaciones">
-                        <i class="bi bi-star"></i>
-                        <span class="sidebar-hide-collapsed">Clasificaciones</span>
-                    </a>
-                </div>
+                <button type="button" class="btn-sidebar-toggle" onclick="toggleSidebarCCIE()" title="Contraer / Expandir menú">
+                    <i class="bi bi-layout-sidebar-inset"></i>
+                </button>
             </div>
 
-            <!-- Grupo 2: Operación y Finanzas -->
-            {% if user.perfil in ['administrador', 'directivo'] %}
-            <button class="sidebar-group-btn sidebar-hide-collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#menuOperacion" aria-expanded="true">
-                <span>Operación y Finanzas</span>
-                <i class="bi bi-chevron-down chevron-icon"></i>
-            </button>
-            <div class="collapse show" id="menuOperacion">
-                <div class="d-flex flex-column gap-1">
-                    <a href="/ventas" class="nav-link {% if request.path.startswith('/ventas') %}active{% endif %}" title="Ventas">
-                        <i class="bi bi-cash-coin"></i>
-                        <span class="sidebar-hide-collapsed">Ventas</span>
-                    </a>
-                    <a href="/constancias" class="nav-link {% if request.path.startswith('/constancias') %}active{% endif %}" title="Constancias">
-                        <i class="bi bi-award"></i>
-                        <span class="sidebar-hide-collapsed">Constancias</span>
-                    </a>
-                    <a href="/facturacion" class="nav-link {% if request.path.startswith('/facturacion') %}active{% endif %}" title="Facturación">
-                        <i class="bi bi-receipt"></i>
-                        <span class="sidebar-hide-collapsed">Facturación</span>
-                    </a>
+            <!-- Menú desplegable filtrado por rol -->
+            <nav class="nav flex-column flex-nowrap nav-pills gap-1 px-2 py-2 flex-grow-1 overflow-y-auto sidebar-nav-scroll">
+
+                <a href="/inicio" class="nav-link {% if request.path in ['/inicio', '/panel'] %}active{% endif %}" title="Inicio">
+                    <i class="bi bi-house-door"></i>
+                    <span class="sidebar-hide-collapsed">Inicio</span>
+                </a>
+
+                <a href="/calendario" class="nav-link {% if request.path.startswith('/calendario') %}active{% endif %}" title="Calendario">
+                    <i class="bi bi-calendar3"></i>
+                    <span class="sidebar-hide-collapsed">Calendario</span>
+                </a>
+
+                <!-- Grupo 1: Comercial / Alumnos / Directorio Fiscal -->
+                <button class="sidebar-group-btn sidebar-hide-collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#menuComercial" aria-expanded="true">
+                    <span>{% if perfil == 'cursos' %}Alumnos{% elif perfil == 'contador' %}Directorio Fiscal{% else %}Comercial{% endif %}</span>
+                    <i class="bi bi-chevron-down chevron-icon"></i>
+                </button>
+                <div class="collapse show" id="menuComercial">
+                    <div class="d-flex flex-column gap-1">
+                        {% if perfil in ['administrador', 'directivo', 'asesor'] %}
+                        <a href="/prospectos" class="nav-link {% if request.path.startswith('/prospectos') %}active{% endif %}" title="Prospectos">
+                            <i class="bi bi-people"></i>
+                            <span class="sidebar-hide-collapsed">{% if perfil == 'asesor' %}Mis Prospectos{% else %}Prospectos{% endif %}</span>
+                        </a>
+                        {% endif %}
+
+                        <a href="/clientes" class="nav-link {% if request.path.startswith('/clientes') %}active{% endif %}" title="Clientes">
+                            <i class="bi bi-person-check"></i>
+                            <span class="sidebar-hide-collapsed">{% if perfil == 'asesor' %}Mis Clientes{% elif perfil == 'cursos' %}Alumnos{% else %}Clientes{% endif %}</span>
+                        </a>
+
+                        {% if perfil in ['administrador', 'directivo', 'asesor'] %}
+                        <a href="/clasificaciones" class="nav-link {% if request.path.startswith('/clasificaciones') %}active{% endif %}" title="Clasificaciones">
+                            <i class="bi bi-star"></i>
+                            <span class="sidebar-hide-collapsed">Clasificaciones</span>
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Grupo 2: Operación y Finanzas / Académico -->
+                <button class="sidebar-group-btn sidebar-hide-collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#menuOperacion" aria-expanded="true">
+                    <span>{% if perfil == 'cursos' %}Académico{% else %}Operación y Finanzas{% endif %}</span>
+                    <i class="bi bi-chevron-down chevron-icon"></i>
+                </button>
+                <div class="collapse show" id="menuOperacion">
+                    <div class="d-flex flex-column gap-1">
+                        {% if perfil in ['administrador', 'directivo', 'asesor', 'contador'] %}
+                        <a href="/ventas" class="nav-link {% if request.path.startswith('/ventas') %}active{% endif %}" title="Ventas">
+                            <i class="bi bi-cash-coin"></i>
+                            <span class="sidebar-hide-collapsed">{% if perfil == 'asesor' %}Mis Ventas{% else %}Ventas{% endif %}</span>
+                        </a>
+                        {% endif %}
+
+                        {% if perfil in ['administrador', 'directivo', 'asesor', 'cursos'] %}
+                        <a href="/constancias" class="nav-link {% if request.path.startswith('/constancias') %}active{% endif %}" title="Constancias">
+                            <i class="bi bi-award"></i>
+                            <span class="sidebar-hide-collapsed">{% if perfil == 'asesor' %}Mis Constancias{% else %}Constancias{% endif %}</span>
+                        </a>
+                        {% endif %}
+
+                        {% if perfil in ['administrador', 'directivo', 'asesor', 'contador'] %}
+                        <a href="/facturacion" class="nav-link {% if request.path.startswith('/facturacion') %}active{% endif %}" title="Facturación">
+                            <i class="bi bi-receipt"></i>
+                            <span class="sidebar-hide-collapsed">{% if perfil == 'asesor' %}Mis Facturas{% else %}Facturación{% endif %}</span>
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Grupo 3: Administración / Catálogo / Reportes -->
+                <button class="sidebar-group-btn sidebar-hide-collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#menuAdmin" aria-expanded="true">
+                    <span>{% if perfil == 'cursos' %}Catálogo{% elif perfil == 'contador' %}Reportes{% else %}Administración{% endif %}</span>
+                    <i class="bi bi-chevron-down chevron-icon"></i>
+                </button>
+                <div class="collapse show" id="menuAdmin">
+                    <div class="d-flex flex-column gap-1">
+                        {% if perfil in ['administrador', 'directivo', 'asesor', 'cursos'] %}
+                        <a href="/cursos" class="nav-link {% if request.path.startswith('/cursos') %}active{% endif %}" title="Cursos">
+                            <i class="bi bi-mortarboard"></i>
+                            <span class="sidebar-hide-collapsed">Cursos</span>
+                        </a>
+                        {% endif %}
+
+                        {% if perfil in ['administrador', 'directivo'] %}
+                        <a href="/usuarios" class="nav-link {% if request.path.startswith('/usuarios') or request.path.startswith('/accesos') %}active{% endif %}" title="Usuarios">
+                            <i class="bi bi-person-badge"></i>
+                            <span class="sidebar-hide-collapsed">Usuarios</span>
+                        </a>
+                        {% endif %}
+
+                        {% if perfil in ['administrador', 'directivo', 'asesor', 'contador'] %}
+                        <a href="/dashboard" class="nav-link {% if request.path.startswith('/dashboard') %}active{% endif %}" title="Dashboard">
+                            <i class="bi bi-bar-chart"></i>
+                            <span class="sidebar-hide-collapsed">{% if perfil == 'asesor' %}Mi Dashboard{% elif perfil == 'contador' %}Dashboard Financiero{% else %}Dashboard{% endif %}</span>
+                        </a>
+                        {% endif %}
+
+                        {% if perfil in ['administrador', 'directivo'] %}
+                        <a href="/papelera" class="nav-link {% if request.path.startswith('/papelera') %}active{% endif %}" title="Papelera">
+                            <i class="bi bi-trash3"></i>
+                            <span class="sidebar-hide-collapsed">Papelera</span>
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+
+            </nav>
+
+            <!-- Bloque inferior del usuario + botón Cerrar sesión -->
+            <div class="mt-auto p-3 pt-2 border-top border-light border-opacity-10">
+                <div class="sidebar-user-card d-flex align-items-center gap-2 mb-2">
+                    <div class="avatar-iniciales">
+                        {% if user.foto_archivo %}
+                        <img src="{{ url_for('static', filename='uploads/fotos/' ~ user.foto_archivo) }}" alt="{{ user.nombre }}">
+                        {% else %}
+                        {{ iniciales }}
+                        {% endif %}
+                    </div>
+                    <div class="overflow-hidden sidebar-hide-collapsed">
+                        <div class="fw-bold text-white text-truncate sidebar-user-name">
+                            {{ user.nombre }}
+                        </div>
+                        <div class="text-truncate sidebar-user-role">
+                            {% if user.puesto %}
+                            {{ user.puesto }}
+                            {% elif perfil == 'asesor' %}
+                            Asesor inmobiliario
+                            {% elif perfil == 'directivo' %}
+                            Directivo CCIE
+                            {% elif perfil == 'contador' %}
+                            Contador
+                            {% elif perfil == 'cursos' %}
+                            Coordinación de Cursos
+                            {% else %}
+                            {% if es_modo_sandbox %}Administrador (Pruebas){% else %}Administrador (Producción){% endif %}
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <a href="/logout" class="btn-cerrar-sesion w-100" title="Cerrar sesión">
+                    <i class="bi bi-box-arrow-left"></i>
+                    <span class="sidebar-hide-collapsed">Cerrar sesión</span>
+                </a>
+            </div>
+
+        </aside>
+
+        <!-- ==================== 2. COLUMNA DERECHA (SANDBOX BANNER + CONTENIDO + BARRA INFERIOR) ==================== -->
+        <div class="flex-grow-1 d-flex flex-column h-100 overflow-hidden main-content-column">
+
+            {% if perfil == 'administrador' %}
+            <div class="sandbox-banner{% if es_admin_produccion %} prod-banner{% endif %}">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    {% if es_modo_sandbox %}
+                    <span class="sandbox-badge"><i class="bi bi-flask me-1"></i>Modo Pruebas (Sandbox)</span>
+                    <span>Todo lo que crees, edites o elimines aquí está aislado y <strong>no afecta al sistema real</strong>.</span>
+                    {% else %}
+                    <span class="sandbox-badge prod-badge"><i class="bi bi-exclamation-triangle-fill me-1"></i>Modo Producción (BD Real)</span>
+                    <span>Estás operando en la <strong>base de datos real</strong>. Todo cambio que realices <strong>sí se refleja en el sistema</strong>.</span>
+                    {% endif %}
+                </div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <!-- Switch de entorno Sandbox <-> BD Real -->
+                    <div class="env-switch-group" role="group" aria-label="Selector de entorno del Administrador">
+                        {% if es_modo_sandbox %}
+                        <span class="env-switch-pill active-sandbox"><i class="bi bi-flask"></i> Sandbox</span>
+                        <form method="POST" action="/sandbox/entorno" class="d-inline" onsubmit="return confirm('¿Cambiar a la BASE DE DATOS REAL (Producción)?\n\nTodo lo que crees, edites o elimines a partir de este momento SÍ afectará al sistema real.');">
+                            <input type="hidden" name="entorno" value="produccion">
+                            <button type="submit" class="env-switch-pill" title="Cambiar a la base de datos real (Producción)">
+                                <i class="bi bi-database-fill-exclamation"></i> BD Real
+                            </button>
+                        </form>
+                        {% else %}
+                        <form method="POST" action="/sandbox/entorno" class="d-inline">
+                            <input type="hidden" name="entorno" value="sandbox">
+                            <button type="submit" class="env-switch-pill" title="Volver al entorno aislado de pruebas (Sandbox)">
+                                <i class="bi bi-flask"></i> Sandbox
+                            </button>
+                        </form>
+                        <span class="env-switch-pill active-prod"><i class="bi bi-database-fill-exclamation"></i> BD Real</span>
+                        {% endif %}
+                    </div>
+
+                    {% if es_modo_sandbox %}
+                    <form method="POST" action="/sandbox/clonar" class="d-inline" onsubmit="return confirm('¿Copiar una fotografía actualizada de los datos reales hacia tu entorno de pruebas? (No afectará a producción)');">
+                        <button type="submit" class="btn-sandbox-action">
+                            <i class="bi bi-arrow-repeat"></i> Clonar datos reales
+                        </button>
+                    </form>
+                    <form method="POST" action="/sandbox/limpiar" class="d-inline" onsubmit="return confirm('¿Vaciar todos los datos de prueba del Sandbox? El sistema real seguirá intacto.');">
+                        <button type="submit" class="btn-sandbox-action btn-sandbox-danger">
+                            <i class="bi bi-trash3"></i> Vaciar pruebas
+                        </button>
+                    </form>
+                    {% endif %}
                 </div>
             </div>
             {% endif %}
 
-            <!-- Grupo 3: Administración -->
-            <button class="sidebar-group-btn sidebar-hide-collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#menuAdmin" aria-expanded="true">
-                <span>Administración</span>
-                <i class="bi bi-chevron-down chevron-icon"></i>
-            </button>
-            <div class="collapse show" id="menuAdmin">
-                <div class="d-flex flex-column gap-1">
-                    {% if user.perfil == 'administrador' %}
-                    <a href="/cursos" class="nav-link {% if request.path.startswith('/cursos') %}active{% endif %}" title="Cursos">
-                        <i class="bi bi-mortarboard"></i>
-                        <span class="sidebar-hide-collapsed">Cursos</span>
-                    </a>
-                    <a href="/usuarios" class="nav-link {% if request.path.startswith('/usuarios') or request.path.startswith('/accesos') %}active{% endif %}" title="Usuarios">
-                        <i class="bi bi-person-badge"></i>
-                        <span class="sidebar-hide-collapsed">Usuarios</span>
-                    </a>
-                    {% endif %}
-                    <a href="{% if user.perfil == 'administrador' %}/dashboard{% else %}#{% endif %}" class="nav-link {% if request.path.startswith('/dashboard') %}active{% endif %}" title="Dashboard">
-                        <i class="bi bi-bar-chart"></i>
-                        <span class="sidebar-hide-collapsed">{% if user.perfil == 'asesor' %}Mi Dashboard{% else %}Dashboard{% endif %}</span>
-                    </a>
-                    {% if user.perfil == 'administrador' %}
-                    <a href="/papelera" class="nav-link {% if request.path.startswith('/papelera') %}active{% endif %}" title="Papelera">
-                        <i class="bi bi-trash3"></i>
-                        <span class="sidebar-hide-collapsed">Papelera</span>
-                    </a>
-                    {% endif %}
+            <!-- Área principal donde se renderiza cada vista -->
+            <main class="flex-grow-1 overflow-y-auto p-4">
+                {% block content %}{% endblock %}
+            </main>
+
+            <!-- Barra inferior blanca expandida de extremo a extremo hasta el menú lateral -->
+            <footer class="status-footer d-flex flex-wrap align-items-center justify-content-between">
+                <div class="status-item">
+                    <div class="status-label">Usuario activo</div>
+                    <div class="status-value text-truncate">{{ user.nombre }}</div>
                 </div>
-            </div>
 
-        </nav>
+                <div class="status-item">
+                    <div class="status-label">Tipo de cuenta</div>
+                    <div class="status-value text-capitalize">{% if es_modo_sandbox %}Administrador (Pruebas){% elif es_admin_produccion %}Administrador (Producción){% else %}{{ user.perfil }}{% endif %}</div>
+                </div>
 
-        <!-- Bloque inferior del usuario + botón Cerrar sesión -->
-        <div class="mt-auto p-3 pt-2 border-top border-light border-opacity-10">
-            <div class="sidebar-user-card d-flex align-items-center gap-2 mb-2">
-                <div class="avatar-iniciales">
-                    {% if user.foto_archivo %}
-                    <img src="{{ url_for('static', filename='uploads/fotos/' ~ user.foto_archivo) }}" alt="{{ user.nombre }}">
+                <div class="status-item">
+                    <div class="status-label">Hora actual</div>
+                    <div class="status-value" id="barraHora">--:--:--</div>
+                </div>
+
+                <div class="status-item">
+                    <div class="status-label">Entorno</div>
+                    {% if es_modo_sandbox %}
+                    <div class="status-value status-sandbox-text">
+                        <span class="punto-sandbox"></span>Pruebas (Sandbox)
+                    </div>
                     {% else %}
-                    {{ iniciales }}
+                    <div class="status-value status-online-text">
+                        <span class="punto-en-linea"></span>En línea (Producción)
+                    </div>
                     {% endif %}
                 </div>
-                <div class="overflow-hidden sidebar-hide-collapsed">
-                    <div class="fw-bold text-white text-truncate sidebar-user-name">
-                        {{ user.nombre }}
-                    </div>
-                    <div class="text-truncate sidebar-user-role">
-                        {% if user.puesto %}
-                            {{ user.puesto }}
-                        {% elif user.perfil == 'asesor' %}
-                            Asesor inmobiliario
-                        {% elif user.perfil == 'directivo' %}
-                            Directivo CCIE
-                        {% else %}
-                            Administrador
-                        {% endif %}
-                    </div>
-                </div>
-            </div>
 
-            <a href="/logout" class="btn-cerrar-sesion w-100" title="Cerrar sesión">
-                <i class="bi bi-box-arrow-left"></i>
-                <span class="sidebar-hide-collapsed">Cerrar sesión</span>
-            </a>
+                <div class="status-item">
+                    <div class="status-label">Fecha</div>
+                    <div class="status-value" id="barraFecha">Cargando...</div>
+                </div>
+            </footer>
+
         </div>
-
-    </aside>
-
-    <!-- ==================== 2. COLUMNA DERECHA (CONTENIDO + BARRA INFERIOR EXPANDIDA) ==================== -->
-    <div class="flex-grow-1 d-flex flex-column h-100 overflow-hidden main-content-column">
-
-        <main class="flex-grow-1 overflow-y-auto p-4">
-            {% block content %}{% endblock %}
-        </main>
-
-        <!-- Barra inferior blanca expandida de extremo a extremo hasta el menú lateral -->
-        <footer class="status-footer d-flex flex-wrap align-items-center justify-content-between">
-            <div class="status-item">
-                <div class="status-label">Usuario activo</div>
-                <div class="status-value text-truncate">{{ user.nombre }}</div>
-            </div>
-
-            <div class="status-item">
-                <div class="status-label">Tipo de cuenta</div>
-                <div class="status-value text-capitalize">{{ user.perfil }}</div>
-            </div>
-
-            <div class="status-item">
-                <div class="status-label">Hora actual</div>
-                <div class="status-value" id="barraHora">--:--:--</div>
-            </div>
-
-            <div class="status-item">
-                <div class="status-label">Estado</div>
-                <div class="status-value status-online-text">
-                    <span class="punto-en-linea"></span>En línea
-                </div>
-            </div>
-
-            <div class="status-item">
-                <div class="status-label">Fecha</div>
-                <div class="status-value" id="barraFecha">Cargando...</div>
-            </div>
-        </footer>
 
     </div>
 
-</div>
+    {% block modals %}{% endblock %}
 
-{% block modals %}{% endblock %}
-
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script src="{{ url_for('static', filename='js/base.js') }}"></script>
-{% block extra_scripts %}{% endblock %}
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="{{ url_for('static', filename='js/base.js') }}"></script>
+    {% block extra_scripts %}{% endblock %}
 </body>
+
 </html>

@@ -33,15 +33,17 @@
     <div class="page-header-row">
         <div class="page-title">
             <i class="bi bi-person-check"></i>
-            <h2>Clientes</h2>
+            <h2>
+                {% if user.perfil == 'asesor' %}Mis Clientes{% elif user.perfil == 'cursos' %}Alumnos Inscritos{% elif user.perfil == 'contador' %}Clientes (Directorio Fiscal){% else %}Clientes{% endif %}
+            </h2>
         </div>
-        <span class="counter-badge" id="contador-clientes">{{ clientes | length }} clientes registrados</span>
+        <span class="counter-badge" id="contador-clientes">{{ clientes | length }} registros</span>
     </div>
 
     <article class="crm-card list-card">
         <div class="list-toolbar">
             <div class="small texto-secundario fw-semibold">
-                Haz clic en <strong>Ver tarjeta</strong> para consultar el expediente completo, cursos adquiridos y editar datos
+                Haz clic en <strong>Ver tarjeta</strong> para consultar el expediente completo{% if puede_editar_cliente %}, cursos adquiridos y editar datos{% else %} y los cursos adquiridos{% endif %}
             </div>
             <div class="search-box-cli">
                 <i class="bi bi-search texto-secundario"></i>
@@ -162,15 +164,19 @@
                     </div>
 
                     <div class="d-flex gap-2">
+                        {% if puede_editar_cliente %}
                         <button type="button" class="btn-primary-green" onclick="toggleEditarPanel()">
                             <i class="bi bi-pencil-square me-1"></i> Editar cliente
                         </button>
+                        {% endif %}
+                        {% if puede_eliminar_cliente %}
                         <form id="form-eliminar-cliente" method="POST" action=""
                               onsubmit="return confirmarEliminarCliente();">
                             <button type="submit" class="btn-danger-soft" title="Eliminar cliente y su historial">
                                 <i class="bi bi-trash3"></i>
                             </button>
                         </form>
+                        {% endif %}
                     </div>
                 </div>
 
@@ -268,7 +274,7 @@
                     </div>
                 </div>
 
-                <div class="actions-grid">
+                <div class="actions-grid{% if not puede_editar_cliente %} actions-readonly{% endif %}">
                     <a id="link-llamar" href="#" class="action-tile">
                         <i class="bi bi-telephone"></i>
                         <span>Llamar</span>
@@ -284,12 +290,15 @@
                         <span>Enviar correo</span>
                     </a>
 
+                    {% if puede_editar_cliente %}
                     <button type="button" class="action-tile" onclick="toggleEditarPanel()">
                         <i class="bi bi-pencil-square"></i>
                         <span>Editar datos</span>
                     </button>
+                    {% endif %}
                 </div>
 
+                {% if puede_editar_cliente %}
                 <!-- Panel desplegable para editar los datos reales en MySQL -->
                 <form id="panel-editar-cliente" class="edit-panel" method="POST" action="" hidden>
                     <h6 class="fw-bold mb-3" style="color: var(--verde-oscuro);">Editar datos del cliente</h6>
@@ -347,6 +356,7 @@
                         <button type="button" class="btn btn-light border btn-sm px-3" onclick="toggleEditarPanel()">Cancelar</button>
                     </div>
                 </form>
+                {% endif %}
             </article>
 
             <!-- Historial real de cursos comprados -->
@@ -464,19 +474,24 @@
             ? `mailto:${c.correo}?subject=${encodeURIComponent('Seguimiento CCIE - AMPI')}`
             : '#';
 
-        // Formularios de edición y eliminación apuntando a la ruta real
-        document.getElementById('panel-editar-cliente').action = `/clientes/editar/${encodeURIComponent(c.numero_alumno)}`;
-        document.getElementById('form-eliminar-cliente').action = `/clientes/eliminar/${encodeURIComponent(c.numero_alumno)}`;
-
-        document.getElementById('edit-nombre').value = c.nombre || '';
-        document.getElementById('edit-telefono').value = c.telefono || '';
-        document.getElementById('edit-correo').value = c.correo || '';
-        document.getElementById('edit-direccion').value = c.direccion || '';
-        document.getElementById('edit-fecha-nac').value = c.fecha_nacimiento_str || '';
-        document.getElementById('edit-edad').value = c.edad || '';
-        document.getElementById('edit-grado').value = c.grado_estudios || '';
-        document.getElementById('edit-rfc').value = c.rfc || '';
-        document.getElementById('panel-editar-cliente').hidden = true;
+        // Formularios de edición y eliminación apuntando a la ruta real (con verificación segura según rol)
+        const formEditar = document.getElementById('panel-editar-cliente');
+        if (formEditar) {
+            formEditar.action = `/clientes/editar/${encodeURIComponent(c.numero_alumno)}`;
+            formEditar.hidden = true;
+            document.getElementById('edit-nombre').value = c.nombre || '';
+            document.getElementById('edit-telefono').value = c.telefono || '';
+            document.getElementById('edit-correo').value = c.correo || '';
+            document.getElementById('edit-direccion').value = c.direccion || '';
+            document.getElementById('edit-fecha-nac').value = c.fecha_nacimiento_str || '';
+            document.getElementById('edit-edad').value = c.edad || '';
+            document.getElementById('edit-grado').value = c.grado_estudios || '';
+            document.getElementById('edit-rfc').value = c.rfc || '';
+        }
+        const formEliminar = document.getElementById('form-eliminar-cliente');
+        if (formEliminar) {
+            formEliminar.action = `/clientes/eliminar/${encodeURIComponent(c.numero_alumno)}`;
+        }
 
         // Renderizar historial real de cursos + registro de conversión
         const contenedorHist = document.getElementById('lista-historial-cursos');
@@ -517,7 +532,9 @@
 
     function toggleEditarPanel() {
         const panel = document.getElementById('panel-editar-cliente');
-        panel.hidden = !panel.hidden;
+        if (panel) {
+            panel.hidden = !panel.hidden;
+        }
     }
 
     function confirmarEliminarCliente() {

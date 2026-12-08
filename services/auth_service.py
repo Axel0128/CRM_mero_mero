@@ -55,3 +55,9 @@ class AuthService:
 
     def is_advisor(self):
         return self.current_user_profile == "asesor"
+
+    def is_accountant(self):
+        return self.current_user_profile == "contador"
+
+    def is_courses_manager(self):
+        return self.current_user_profile == "cursos"

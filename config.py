@@ -1,18 +1,25 @@
 """
 Configuración global del sistema CRM CCIE-AMPI.
-Credenciales de BD, paleta de colores y constantes del dominio.
+Credenciales de BD (leídas desde variables de entorno / .env), paleta de colores y constantes del dominio.
 """
+import os
+
+try:
+    from dotenv import load_dotenv
+    load_dotenv()
+except ImportError:
+    pass
 
 # ==================== CREDENCIALES DE BASE DE DATOS ====================
-# Clave secreta global de respaldo usada para firmar sesiones/cookies en Flask
-SECRET_KEY = 'ccie_ampi_crm_secret_key_dev_2026'
+# Clave secreta global usada para firmar sesiones/cookies en Flask (sobrescribir con CRM_SECRET_KEY en producción)
+SECRET_KEY = os.environ.get('CRM_SECRET_KEY', 'ccie_ampi_crm_secret_key_dev_2026')
 
-# Parámetros de conexión al servidor de base de datos MySQL/MariaDB
+# Parámetros de conexión al servidor de base de datos MySQL/MariaDB (leídos de .env / entorno)
 DB_CONFIG = {
-    'host': 'localhost',       # Dirección IP o nombre del host del servidor MySQL
-    'user': 'root',            # Usuario de acceso a la base de datos
-    'password': '',            # Contraseña del usuario de base de datos
-    'database': 'crm_ccie'     # Nombre del esquema/base de datos del CRM
+    'host': os.environ.get('DB_HOST', 'localhost'),        # Dirección IP o Endpoint RDS
+    'user': os.environ.get('DB_USER', 'root'),             # Usuario de acceso a la base de datos
+    'password': os.environ.get('DB_PASSWORD', ''),         # Contraseña del usuario de base de datos
+    'database': os.environ.get('DB_NAME', 'crm_ccie')      # Nombre del esquema/base de datos del CRM
 }
 
 # ==================== CONFIGURACIÓN DE COLORES ====================
@@ -86,7 +93,7 @@ TIPOS_CURSO = ['Curso', 'Diplomado', 'Taller', 'Certificación', 'Seminario']
 DESCUENTOS_DISPONIBLES = ['Sin descuento', '10%', '15%', '20%', '25%', '30%', '50%', '100%']
 
 # Roles de acceso permitidos en la tabla usuarios (controlan permisos en web y escritorio)
-PERFILES_USUARIO = ['administrador', 'directivo', 'asesor']
+PERFILES_USUARIO = ['administrador', 'directivo', 'asesor', 'contador', 'cursos']
 
 # Diccionario de regiones AMPI (clave: número y nombre de región; valor: lista de secciones/ciudades)
 SECCIONES_AMPI = {
@@ -163,10 +170,10 @@ SECCIONES_AMPI = {
 
 # Configuración del servidor SMTP saliente para envío de constancias y facturas por correo electrónico
 SMTP_CONFIG = {
-    "host": "smtp.gmail.com",                    # Servidor SMTP del proveedor de correo
-    "port": 587,                                 # Puerto TLS/STARTTLS estándar para envío autenticado
-    "user": "tu_correo@ccievirtual.org",         # Cuenta de correo remitente
-    "password": "tu_contraseña_de_aplicacion",   # Contraseña de aplicación o token SMTP
-    "from_name": "CCIE - Centro de Capacitación" # Nombre visible del remitente en los correos
+    "host": os.environ.get("SMTP_HOST", "smtp.gmail.com"),
+    "port": int(os.environ.get("SMTP_PORT", 587)),
+    "user": os.environ.get("SMTP_USER", "tu_correo@ccievirtual.org"),
+    "password": os.environ.get("SMTP_PASSWORD", ""),
+    "from_name": os.environ.get("SMTP_FROM_NAME", "CCIE - Centro de Capacitación")
 }
 

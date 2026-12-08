@@ -44,9 +44,11 @@
             <button type="button" class="btn-outline-green" onclick="exportarExcelGeneral()">
                 <i class="bi bi-file-earmark-spreadsheet"></i> Descargar Excel general
             </button>
+            {% if puede_editar_cursos %}
             <button type="button" class="btn-primary-green" onclick="abrirFormularioNuevo()">
                 <i class="bi bi-plus-lg"></i> Agregar curso
             </button>
+            {% endif %}
         </div>
     </div>
 
@@ -201,7 +203,7 @@
                         <th class="col-right">Acciones</th>
                     </tr>
                 </thead>
-                <tbody id="courses-table-body">
+                <tbody id="courses-table-body" data-puede-editar="{% if puede_editar_cursos %}1{% else %}0{% endif %}">
                     <!-- Se renderiza con los cursos reales desde MySQL -->
                 </tbody>
             </table>
@@ -236,9 +238,11 @@
         </div>
 
         <div class="header-actions">
+            {% if puede_editar_cursos %}
             <button type="button" class="btn-outline-green" onclick="editarCursoDesdeDetalle()">
                 <i class="bi bi-pencil-square"></i> Editar curso
             </button>
+            {% endif %}
             <button type="button" class="btn-outline-green" onclick="descargarBannerActual()">
                 <i class="bi bi-image"></i> Descargar Banner
             </button>
@@ -410,6 +414,8 @@
             return;
         }
 
+        const puedeEditarCursos = tbody.dataset.puedeEditar === '1';
+
         tbody.innerHTML = filtrados.map((curso) => {
             const faltan = Math.max(0, curso.minimo - curso.inscritos);
             const faltanTexto = faltan === 0 ? 'Cupo cubierto' : `${faltan} personas`;
@@ -417,6 +423,17 @@
                 ? `<span class="banner-ready-tag" title="${escapeHtml(curso.banner_archivo)}">Cargado</span>`
                 : `<span class="banner-empty-tag">Base</span>`;
             const conocerTag = curso.certificacion_conocer ? ' · CONOCER' : '';
+            const btnEditarHtml = puedeEditarCursos
+                ? `<button type="button" class="btn-mini-outline" onclick="abrirFormularioEditar(${curso.id})">Editar</button>`
+                : '';
+            const btnEliminarHtml = puedeEditarCursos
+                ? `<form method="POST" action="/cursos/eliminar/${curso.id}" class="d-inline"
+                         onsubmit="return confirm('¿Eliminar el curso seleccionado?');">
+                       <button type="submit" class="btn-mini-danger" title="Eliminar curso">
+                           <i class="bi bi-trash3"></i>
+                       </button>
+                   </form>`
+                : '';
 
             return `
                 <tr>
@@ -437,14 +454,9 @@
                     <td class="col-right">
                         <div class="row-actions">
                             <button type="button" class="btn-mini-outline" onclick="descargarBannerPorId(${curso.id})">Banner</button>
-                            <button type="button" class="btn-mini-outline" onclick="abrirFormularioEditar(${curso.id})">Editar</button>
+                            ${btnEditarHtml}
                             <button type="button" class="btn-ver-curso" onclick="abrirDetalleCurso(${curso.id})">Ver tarjeta</button>
-                            <form method="POST" action="/cursos/eliminar/${curso.id}" class="d-inline"
-                                  onsubmit="return confirm('¿Eliminar el curso seleccionado?');">
-                                <button type="submit" class="btn-mini-danger" title="Eliminar curso">
-                                    <i class="bi bi-trash3"></i>
-                                </button>
-                            </form>
+                            ${btnEliminarHtml}
                         </div>
                     </td>
                 </tr>

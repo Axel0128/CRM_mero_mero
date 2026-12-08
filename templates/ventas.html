@@ -77,15 +77,17 @@
     <div class="page-header-row">
         <div class="page-title">
             <i class="bi bi-cash-coin"></i>
-            <h2>Ventas e Inscripciones</h2>
+            <h2>{% if user.perfil == 'asesor' %}Mis Ventas e Inscripciones{% else %}Ventas e Inscripciones{% endif %}</h2>
         </div>
         <div class="d-flex gap-2 flex-wrap">
             <a href="/ventas/exportar" class="btn btn-light border fw-semibold" style="border-radius: 10px; font-size: 0.86rem;">
                 <i class="bi bi-file-earmark-spreadsheet me-1 text-success"></i> Exportar CSV
             </a>
+            {% if puede_registrar_venta %}
             <button type="button" class="btn-primary-green" data-bs-toggle="modal" data-bs-target="#modalNuevaVenta">
                 <i class="bi bi-plus-lg me-1"></i> Registrar nueva venta
             </button>
+            {% endif %}
         </div>
     </div>
 
@@ -201,9 +203,11 @@
                     <div class="col-md-6">
                         <label class="form-label small fw-bold">2. Asesor que cierra la venta *</label>
                         <select name="vendedor_id" class="form-select" required>
+                            {% if user.perfil != 'asesor' %}
                             <option value="">-- Elige un asesor --</option>
+                            {% endif %}
                             {% for vend in vendedores %}
-                            <option value="{{ vend.id }}">{{ vend.nombre }}</option>
+                            <option value="{{ vend.id }}" {% if user.perfil == 'asesor' %}selected{% endif %}>{{ vend.nombre }}</option>
                             {% endfor %}
                         </select>
                     </div>

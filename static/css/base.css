@@ -333,6 +333,136 @@ body {
     box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
 }
 
+/* ==================== BARRA DE ENTORNO ADMIN (SANDBOX / PRODUCCIÓN REAL) ==================== */
+.sandbox-banner {
+    background: linear-gradient(90deg, #FEF3C7 0%, #FDE68A 100%);
+    border-bottom: 1px solid #F59E0B;
+    color: #78350F;
+    padding: 8px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 0.84rem;
+    flex-shrink: 0;
+}
+
+.sandbox-banner.prod-banner {
+    background: linear-gradient(90deg, #FEE2E2 0%, #FECACA 100%);
+    border-bottom: 1px solid #EF4444;
+    color: #7F1D1D;
+}
+
+.sandbox-badge {
+    background-color: #92400E;
+    color: #FFFFFF;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+}
+
+.sandbox-badge.prod-badge {
+    background-color: #B91C1C;
+}
+
+/* Switch segmentado Sandbox <-> BD Real (solo Administrador) */
+.env-switch-group {
+    display: inline-flex;
+    align-items: center;
+    background-color: rgba(255, 255, 255, 0.72);
+    border: 1px solid rgba(120, 53, 15, 0.25);
+    border-radius: 999px;
+    padding: 2px;
+    gap: 2px;
+}
+
+.prod-banner .env-switch-group {
+    border-color: rgba(185, 28, 28, 0.32);
+}
+
+.env-switch-pill {
+    border: none;
+    background: transparent;
+    color: #57534E;
+    font-size: 0.76rem;
+    font-weight: 700;
+    padding: 4px 11px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    line-height: 1.2;
+}
+
+.env-switch-pill:hover:not(.active-sandbox):not(.active-prod) {
+    background-color: rgba(0, 0, 0, 0.06);
+    color: #1C1917;
+}
+
+.env-switch-pill.active-sandbox {
+    background-color: #B45309;
+    color: #FFFFFF;
+    cursor: default;
+    box-shadow: 0 1px 4px rgba(180, 83, 9, 0.30);
+}
+
+.env-switch-pill.active-prod {
+    background-color: #B91C1C;
+    color: #FFFFFF;
+    cursor: default;
+    box-shadow: 0 1px 4px rgba(185, 28, 28, 0.32);
+}
+
+.btn-sandbox-action {
+    border: 1px solid #B45309;
+    background-color: #FFFFFF;
+    color: #92400E;
+    border-radius: 8px;
+    padding: 4px 11px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.15s ease;
+}
+
+.btn-sandbox-action:hover {
+    background-color: #92400E;
+    color: #FFFFFF;
+}
+
+.btn-sandbox-danger {
+    border-color: #B91C1C;
+    color: #B91C1C;
+}
+
+.btn-sandbox-danger:hover {
+    background-color: #B91C1C;
+    color: #FFFFFF;
+}
+
+.status-sandbox-text {
+    color: #B45309;
+}
+
+.punto-sandbox {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: #D97706;
+    display: inline-block;
+    margin-right: 5px;
+    box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.22);
+}
+
 .texto-secundario {
     color: var(--gris-secundario);
 }

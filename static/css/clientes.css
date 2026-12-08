@@ -544,6 +544,10 @@
   gap: 12px;
 }
 
+.actions-grid.actions-readonly {
+  grid-template-columns: repeat(3, 1fr);
+}
+
 .action-tile {
   display: flex;
   flex-direction: column;

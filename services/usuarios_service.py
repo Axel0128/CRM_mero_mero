@@ -5,9 +5,11 @@ Altas, edición, eliminación, consulta de vendedores y asignación de metas (0%
 from utils.helpers import validar_email
 
 PUESTO_POR_PERFIL = {
-    'administrador': 'Administrador General',
+    'administrador': 'Administrador (Pruebas)',
     'directivo': 'Directivo CCIE',
-    'asesor': 'Asesor Inmobiliario'
+    'asesor': 'Asesor Inmobiliario',
+    'contador': 'Contador / Facturación',
+    'cursos': 'Coordinación de Cursos'
 }
 
 

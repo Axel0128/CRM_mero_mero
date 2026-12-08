@@ -18,3 +18,10 @@ dist/
 
 # Respaldos comprimidos locales
 *.zip
+
+# Variables de entorno con credenciales reales y llaves privadas
+.env
+.env.*
+!.env.example
+*.pem
+*.ppk

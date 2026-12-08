@@ -8,15 +8,32 @@
 {% endblock %}
 
 {% block content %}
-{% if datos.usuario.perfil == 'administrador' %}
-{% set titulo_inicio = 'Inicio del Administrador' %}
-{% elif datos.usuario.perfil == 'directivo' %}
+{% set perfil = datos.usuario.perfil %}
+{% if perfil == 'administrador' %}
+{% set titulo_inicio = 'Inicio del Administrador (Pruebas)' if es_modo_sandbox else 'Inicio del Administrador (Producción)' %}
+{% elif perfil == 'directivo' %}
 {% set titulo_inicio = 'Inicio del Directivo' %}
+{% elif perfil == 'contador' %}
+{% set titulo_inicio = 'Inicio de Contabilidad y Facturación' %}
+{% elif perfil == 'cursos' %}
+{% set titulo_inicio = 'Inicio de Coordinación de Cursos' %}
 {% else %}
 {% set titulo_inicio = 'Inicio del Asesor' %}
 {% endif %}
 
 {% set foto_url_usuario = url_for('static', filename='uploads/fotos/' ~ datos.usuario.foto_archivo) if datos.usuario.foto_archivo else '' %}
+
+<!-- Alertas flash -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        {% for category, msg in messages %}
+            <div class="alert alert-{{ category if category in ['success', 'danger', 'warning'] else 'info' }} alert-dismissible fade show py-2 mb-3" role="alert">
+                {{ msg }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+{% endwith %}
 
 <!-- ==================== MIGAS DE PAN Y TÍTULO ==================== -->
 <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
@@ -32,31 +49,58 @@
         </div>
     </div>
 
-    {% if datos.usuario.perfil == 'administrador' %}
- <div class="d-flex gap-2 flex-wrap">
-     <a href="/ventas" class="btn-cred-secondary py-2">
-         <i class="bi bi-cash-coin"></i>
-         <span>Ir a Ventas</span>
-     </a>
-     <a href="/dashboard" class="btn-cred-secondary py-2">
-         <i class="bi bi-bar-chart-line"></i>
-         <span>Ver Dashboard completo</span>
-     </a>
- </div>
- {% endif %}
+    <div class="d-flex gap-2 flex-wrap">
+        {% if perfil in ['administrador', 'directivo'] %}
+        <a href="/ventas" class="btn-cred-secondary py-2">
+            <i class="bi bi-cash-coin"></i>
+            <span>Ir a Ventas</span>
+        </a>
+        <a href="/dashboard" class="btn-cred-secondary py-2">
+            <i class="bi bi-bar-chart-line"></i>
+            <span>Ver Dashboard completo</span>
+        </a>
+        {% elif perfil == 'asesor' %}
+        <a href="/prospectos" class="btn-cred-secondary py-2">
+            <i class="bi bi-people"></i>
+            <span>Mis Prospectos</span>
+        </a>
+        <a href="/dashboard" class="btn-cred-secondary py-2">
+            <i class="bi bi-bar-chart-line"></i>
+            <span>Mi Dashboard</span>
+        </a>
+        {% elif perfil == 'contador' %}
+        <a href="/facturacion" class="btn-cred-secondary py-2">
+            <i class="bi bi-receipt"></i>
+            <span>Ir a Facturación</span>
+        </a>
+        <a href="/ventas" class="btn-cred-secondary py-2">
+            <i class="bi bi-cash-coin"></i>
+            <span>Ver Ventas</span>
+        </a>
+        {% elif perfil == 'cursos' %}
+        <a href="/cursos" class="btn-cred-secondary py-2">
+            <i class="bi bi-mortarboard"></i>
+            <span>Gestionar Cursos</span>
+        </a>
+        <a href="/constancias" class="btn-cred-secondary py-2">
+            <i class="bi bi-award"></i>
+            <span>Emitir Constancias</span>
+        </a>
+        {% endif %}
+    </div>
 </div>
 
-<!-- ==================== FILA 1: CREDENCIAL DEL USUARIO + META DE INGRESOS ==================== -->
+<!-- ==================== FILA 1: CREDENCIAL DEL USUARIO + PANEL PRINCIPAL DEL ROL ==================== -->
 <div class="row g-3 mb-3">
 
-    <!-- TARJETA / CREDENCIAL DEL USUARIO -->
+    <!-- TARJETA / CREDENCIAL DEL USUARIO (PARA LOS 5 ROLES) -->
     <div class="col-lg-6">
         <article class="card-inicio advisor-card">
             <div class="advisor-header-actions">
                 <span class="badge-folio-inicio">
                     <i class="bi bi-person-vcard me-1"></i>Credencial · {{ datos.usuario.codigo_credencial }}
                 </span>
-                {% if datos.usuario.perfil == 'administrador' %}
+                {% if perfil in ['administrador', 'directivo'] %}
                 <a href="/usuarios?editar={{ datos.usuario.id }}" class="btn-editar-cred-mini" title="Modificar datos y foto de tu credencial">
                     <i class="bi bi-pencil"></i>
                     <span>Editar credencial</span>
@@ -64,7 +108,7 @@
                 {% endif %}
             </div>
 
-            {% if not datos.usuario.credencial_completa and datos.usuario.perfil == 'administrador' %}
+            {% if not datos.usuario.credencial_completa and perfil in ['administrador', 'directivo'] %}
             <div class="aviso-cred-incompleta">
                 <span>
                     <i class="bi bi-exclamation-triangle-fill me-1"></i>
@@ -156,15 +200,93 @@
         </article>
     </div>
 
-    <!-- META DE INGRESOS -->
+    <!-- TARJETA DERECHA DE FILA 1 SEGÚN PERFIL -->
     <div class="col-lg-6">
+        {% if perfil == 'contador' %}
+        <article class="card-inicio goal-card">
+            <div>
+                <div class="inicio-card-header">
+                    <div class="inicio-card-title">
+                        <i class="bi bi-receipt-cutoff"></i>
+                        <h3>Estado de Facturación CFDI</h3>
+                    </div>
+                    <a href="/facturacion" class="inicio-link-action">Abrir bandeja</a>
+                </div>
+
+                <div class="goal-metrics">
+                    <div class="metric-col">
+                        <span class="metric-label">Por timbrar</span>
+                        <span class="pill-gray">{{ datos.resumen.facturas_pendientes }} solicitud(es)</span>
+                    </div>
+                    <div class="metric-divider"></div>
+                    <div class="metric-col">
+                        <span class="metric-label">Timbradas</span>
+                        <span class="pill-green">{{ datos.resumen.facturas_timbradas }} factura(s)</span>
+                    </div>
+                    <div class="metric-divider"></div>
+                    <div class="metric-col">
+                        <span class="metric-label">Ingresos totales</span>
+                        <span class="pill-green">${{ "{:,.0f}".format(datos.meta.logrado) }} MXN</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="goal-footnote">
+                <span>
+                    <i class="bi bi-calendar-event me-1 text-success"></i>
+                    Ingresos del mes actual: <strong>${{ "{:,.2f}".format(datos.tratos_hoy.ingresos_mes) }} MXN</strong>
+                </span>
+                <span class="fw-semibold text-dark">{{ datos.tratos_hoy.ventas_mes }} venta(s)</span>
+            </div>
+        </article>
+
+        {% elif perfil == 'cursos' %}
+        <article class="card-inicio goal-card">
+            <div>
+                <div class="inicio-card-header">
+                    <div class="inicio-card-title">
+                        <i class="bi bi-mortarboard-fill"></i>
+                        <h3>Resumen Académico y Constancias</h3>
+                    </div>
+                    <a href="/constancias" class="inicio-link-action">Ir a constancias</a>
+                </div>
+
+                <div class="goal-metrics">
+                    <div class="metric-col">
+                        <span class="metric-label">Cursos en catálogo</span>
+                        <span class="pill-green">{{ datos.resumen.cursos_catalogo }} programa(s)</span>
+                    </div>
+                    <div class="metric-divider"></div>
+                    <div class="metric-col">
+                        <span class="metric-label">Constancias emitidas</span>
+                        <span class="pill-green">{{ datos.resumen.constancias_emitidas }} emitida(s)</span>
+                    </div>
+                    <div class="metric-divider"></div>
+                    <div class="metric-col">
+                        <span class="metric-label">Por emitir</span>
+                        <span class="pill-gray">{{ datos.resumen.constancias_pendientes }} pendiente(s)</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="goal-footnote">
+                <span>
+                    <i class="bi bi-envelope-check me-1 text-success"></i>
+                    Constancias enviadas por correo: <strong>{{ datos.resumen.constancias_enviadas }}</strong>
+                </span>
+                <span class="fw-semibold text-dark">{{ datos.resumen.total_inscripciones }} inscripción(es) totales</span>
+            </div>
+        </article>
+
+        {% else %}
+        <!-- META DE INGRESOS (ADMIN, DIRECTIVO, ASESOR) -->
         <article class="card-inicio goal-card">
             <div>
                 <div class="inicio-card-header">
                     <div class="inicio-card-title">
                         <i class="bi bi-bullseye"></i>
                         <h3>
-                            {% if datos.usuario.perfil == 'asesor' %}
+                            {% if perfil == 'asesor' %}
                             Meta de ingresos del mes
                             {% else %}
                             Meta de ingresos global
@@ -172,10 +294,10 @@
                         </h3>
                     </div>
                     <div class="d-flex align-items-center gap-2">
-                        {% if datos.usuario.perfil == 'administrador' %}
+                        {% if perfil in ['administrador', 'directivo'] %}
                         <a href="/dashboard" class="inicio-link-action">Configurar meta</a>
                         {% endif %}
-                        <span class="inicio-info-btn" title="Comparativa entre meta configurada e ingresos registrados en MySQL">i</span>
+                        <span class="inicio-info-btn" title="Comparativa entre meta configurada e ingresos registrados">i</span>
                     </div>
                 </div>
 
@@ -184,16 +306,12 @@
                         <span class="metric-label">Meta</span>
                         <span class="pill-green">${{ "{:,.0f}".format(datos.meta.objetivo) }} MXN</span>
                     </div>
-
                     <div class="metric-divider"></div>
-
                     <div class="metric-col">
                         <span class="metric-label">Logrado</span>
                         <span class="pill-green">${{ "{:,.0f}".format(datos.meta.logrado) }} MXN</span>
                     </div>
-
                     <div class="metric-divider"></div>
-
                     <div class="metric-col">
                         <span class="metric-label">Faltante</span>
                         <span class="pill-gray">${{ "{:,.0f}".format(datos.meta.faltante) }} MXN</span>
@@ -216,15 +334,137 @@
                 <span class="fw-semibold text-dark">{{ datos.tratos_hoy.ventas_mes }} venta(s)</span>
             </div>
         </article>
+        {% endif %}
     </div>
 
 </div>
 
-<!-- ==================== FILA 2: SEGUIMIENTO DEL DÍA + TRATOS HOY Y GRÁFICA ==================== -->
+<!-- ==================== FILA 2: CONTENIDO OPERATIVO SEGÚN ROL ==================== -->
+{% if perfil == 'cursos' %}
+<div class="row g-3 mb-3">
+    <div class="col-lg-7">
+        <article class="card-inicio timeline-card">
+            <div class="inicio-card-header">
+                <div class="inicio-card-title">
+                    <i class="bi bi-mortarboard"></i>
+                    <h3>Cursos destacados en catálogo</h3>
+                </div>
+                <a href="/cursos" class="inicio-link-action">Administrar cursos</a>
+            </div>
+            {% if datos.cursos_resumen_lista %}
+            <div class="timeline-list-inicio">
+                {% for cur in datos.cursos_resumen_lista %}
+                <a href="/cursos" class="timeline-box">
+                    <div class="timeline-box-icon"><i class="bi bi-journal-bookmark"></i></div>
+                    <div class="timeline-box-content">
+                        <div class="timeline-meta">
+                            <span class="time-tag">{{ cur.tipo or 'Curso' }} · {{ cur.modalidad }}</span>
+                            <span class="badge-urgencia hoy">{{ cur.estatus }}</span>
+                        </div>
+                        <h4>{{ cur.nombre }}</h4>
+                        <p>{{ cur.inscritos }} alumno(s) inscritos · Cupo mínimo: {{ cur.cupo_minimo }}</p>
+                    </div>
+                    <i class="bi bi-chevron-right text-muted"></i>
+                </a>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="timeline-empty my-auto">
+                <i class="bi bi-mortarboard d-block mb-2"></i>
+                <div class="fw-semibold text-dark mb-1">Sin cursos registrados</div>
+                <a href="/cursos" class="btn btn-sm btn-success rounded-pill px-3 mt-2">Agregar primer curso</a>
+            </div>
+            {% endif %}
+        </article>
+    </div>
+
+    <div class="col-lg-5 d-flex flex-column gap-3">
+        <article class="card-inicio">
+            <div class="inicio-card-header">
+                <div class="inicio-card-title">
+                    <i class="bi bi-award"></i>
+                    <h3>Constancias pendientes de emitir</h3>
+                </div>
+            </div>
+            <div class="deals-body">
+                <div class="deals-count-box">{{ datos.resumen.constancias_pendientes }}</div>
+                <div class="deals-divider"></div>
+                <div class="deals-amount">
+                    <span class="deals-amount-label">Inscripciones sin constancia generada</span>
+                    <div>
+                        <a href="/constancias" class="btn btn-sm btn-success rounded-pill px-3">
+                            <i class="bi bi-file-earmark-plus me-1"></i> Emitir constancias
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </article>
+
+        <article class="card-inicio flex-grow-1">
+            <div class="inicio-card-header">
+                <div class="inicio-card-title">
+                    <i class="bi bi-people"></i>
+                    <h3>Alumnos y seguimiento</h3>
+                </div>
+            </div>
+            <p class="small texto-secundario mb-3">
+                Consulta el directorio de alumnos inscritos, sus cursos acreditados y organiza las fechas académicas en el calendario.
+            </p>
+            <div class="d-flex gap-2 flex-wrap">
+                <a href="/clientes" class="btn-cred-secondary"><i class="bi bi-person-check"></i> Ver Alumnos</a>
+                <a href="/calendario" class="btn-cred-secondary"><i class="bi bi-calendar3"></i> Ver Calendario</a>
+            </div>
+        </article>
+    </div>
+</div>
+
+{% else %}
 <div class="row g-3 mb-3">
 
-    <!-- SEGUIMIENTO DEL DÍA -->
+    <!-- COLUMNA IZQUIERDA: SEGUIMIENTOS (COMERCIAL) O FACTURAS PENDIENTES (CONTADOR) -->
     <div class="col-lg-6">
+        {% if perfil == 'contador' %}
+        <article class="card-inicio timeline-card">
+            <div class="inicio-card-header">
+                <div class="inicio-card-title">
+                    <i class="bi bi-receipt"></i>
+                    <h3>Últimas solicitudes de factura</h3>
+                </div>
+                <a href="/facturacion" class="inicio-link-action">Ver bandeja completa</a>
+            </div>
+
+            {% if datos.facturas_pendientes_lista %}
+            <div class="timeline-list-inicio">
+                {% for f in datos.facturas_pendientes_lista %}
+                <a href="/facturacion" class="timeline-box">
+                    <div class="timeline-box-icon"><i class="bi bi-file-earmark-text"></i></div>
+                    <div class="timeline-box-content">
+                        <div class="timeline-meta">
+                            <span class="time-tag">{{ f.fecha_fmt }}</span>
+                            {% if f.estatus == 'Solicitada' %}
+                            <span class="badge-urgencia atrasado">Por timbrar</span>
+                            {% else %}
+                            <span class="badge-urgencia hoy">{{ f.estatus }}</span>
+                            {% endif %}
+                        </div>
+                        <h4>{{ f.razon_social }} ({{ f.rfc }})</h4>
+                        <p>{{ f.curso_nombre }} · ${{ "{:,.2f}".format(f.monto or 0) }} MXN</p>
+                    </div>
+                    <i class="bi bi-chevron-right text-muted"></i>
+                </a>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="timeline-empty my-auto">
+                <i class="bi bi-check2-circle d-block mb-2"></i>
+                <div class="fw-semibold text-dark mb-1">Sin facturas pendientes</div>
+                <p class="small texto-secundario mb-3">Cuando se solicite una factura CFDI aparecerá aquí para timbrado.</p>
+                <a href="/facturacion" class="btn btn-sm btn-success rounded-pill px-3">Ir a Facturación</a>
+            </div>
+            {% endif %}
+        </article>
+
+        {% else %}
         <article class="card-inicio timeline-card">
             <div class="inicio-card-header">
                 <div class="inicio-card-title">
@@ -269,7 +509,7 @@
                                 {% endif %}
                             </div>
                             <h4>{{ s.proxima_accion }}</h4>
-                            <p>Con {{ s.prospecto_nombre }} · Estado: {{ s.estado }}{% if datos.usuario.perfil != 'asesor' %} · Asesor: <strong>{{ s.asesor_nombre }}</strong>{% endif %}</p>
+                            <p>Con {{ s.prospecto_nombre }} · Estado: {{ s.estado }}{% if perfil != 'asesor' %} · Asesor: <strong>{{ s.asesor_nombre }}</strong>{% endif %}</p>
                         </div>
                         <i class="bi bi-chevron-right text-muted"></i>
                     </a>
@@ -289,12 +529,11 @@
             </div>
             {% endif %}
         </article>
+        {% endif %}
     </div>
 
     <!-- COLUMNA DERECHA: TRATOS CERRADOS HOY + GRÁFICA DE INGRESOS MENSUALES -->
     <div class="col-lg-6 d-flex flex-column gap-3">
-
-        <!-- TRATOS CERRADOS HOY -->
         <article class="card-inicio">
             <div class="sparkle-lines" aria-hidden="true">
                 <span></span><span></span><span></span>
@@ -303,7 +542,7 @@
             <div class="inicio-card-header">
                 <div class="inicio-card-title">
                     <i class="bi bi-award"></i>
-                    <h3>Tratos cerrados hoy</h3>
+                    <h3>{% if perfil == 'contador' %}Ingresos registrados hoy{% else %}Tratos cerrados hoy{% endif %}</h3>
                 </div>
             </div>
 
@@ -319,13 +558,12 @@
             </div>
         </article>
 
-        <!-- GRÁFICA DE INGRESOS MENSUALES -->
         <article class="card-inicio flex-grow-1">
             <div class="inicio-card-header">
                 <div class="inicio-card-title">
                     <i class="bi bi-bar-chart-fill"></i>
                     <h3>
-                        {% if datos.usuario.perfil == 'asesor' %}
+                        {% if perfil == 'asesor' %}
                         Ingresos mensuales del asesor
                         {% else %}
                         Ingresos mensuales del equipo
@@ -339,84 +577,84 @@
                 <canvas id="graficaIngresosInicio"></canvas>
             </div>
         </article>
-
     </div>
 
 </div>
+{% endif %}
 
-<!-- ==================== FILA 3: BARRA DE RESUMEN GENERAL DE TODO EL CRM ==================== -->
+<!-- ==================== FILA 3: BARRA DE RESUMEN GENERAL POR PERFIL ==================== -->
 <section class="card-inicio summary-bar">
     <div class="summary-title">
         <i class="bi bi-graph-up"></i>
         <h3>Resumen general</h3>
     </div>
 
+    {% if perfil in ['administrador', 'directivo', 'asesor'] %}
     <div class="summary-divider"></div>
-
-    <a href="/prospectos" class="summary-stat" title="Ver todos los prospectos activos">
+    <a href="/prospectos" class="summary-stat" title="Ver prospectos activos">
         <i class="bi bi-funnel"></i>
         <div class="stat-info">
-            <span class="stat-info-label">Prospectos activos</span>
+            <span class="stat-info-label">{% if perfil == 'asesor' %}Mis prospectos{% else %}Prospectos activos{% endif %}</span>
             <span class="stat-pill">{{ datos.resumen.prospectos_activos }}</span>
-        </div>      
-    </a>
-
-    <div class="summary-divider"></div>
-
-    {% if datos.usuario.perfil == 'administrador' %}
-    <a href="/clientes" class="summary-stat" title="Ir al directorio de clientes">
-        <i class="bi bi-person-check"></i>
-        <div class="stat-info">
-            <span class="stat-info-label">Clientes activos</span>
-            <span class="stat-pill">{{ datos.resumen.clientes_activos }}</span>
         </div>
     </a>
-    
-    {% else %}
-    <div class="summary-stat">
-        <i class="bi bi-person-check"></i>
-        <div class="stat-info">
-            <span class="stat-info-label">Clientes activos</span>
-            <span class="stat-pill">{{ datos.resumen.clientes_activos }}</span>
-        </div>
-    </div>
     {% endif %}
 
-    
+    <div class="summary-divider"></div>
+    <a href="/clientes" class="summary-stat" title="Ir al directorio">
+        <i class="bi bi-person-check"></i>
+        <div class="stat-info">
+            <span class="stat-info-label">{% if perfil == 'asesor' %}Mis clientes{% elif perfil == 'cursos' %}Alumnos{% else %}Clientes{% endif %}</span>
+            <span class="stat-pill">{{ datos.resumen.clientes_activos }}</span>
+        </div>
+    </a>
 
-    {% if datos.usuario.perfil == 'administrador' %}
- <div class="summary-divider"></div>
+    {% if perfil in ['administrador', 'directivo', 'asesor', 'contador'] %}
+    <div class="summary-divider"></div>
+    <a href="/ventas" class="summary-stat" title="Ver ventas e inscripciones">
+        <i class="bi bi-cash-coin"></i>
+        <div class="stat-info">
+            <span class="stat-info-label">{% if perfil == 'asesor' %}Mis ventas{% else %}Ventas cerradas{% endif %}</span>
+            <span class="stat-pill">{{ datos.resumen.ventas_totales }}</span>
+        </div>
+    </a>
+    {% endif %}
 
- <a href="/ventas" class="summary-stat" title="Ir al registro de ventas e inscripciones">
-     <i class="bi bi-cash-coin"></i>
-     <div class="stat-info">
-         <span class="stat-info-label">Ventas cerradas</span>
-         <span class="stat-pill">{{ datos.resumen.ventas_totales }}</span>
-     </div>
- </a>
- {% endif %}
-<div class="summary-divider"></div>
-    {% if datos.usuario.perfil == 'administrador' %}
-    <a href="/cursos" class="summary-stat" title="Ir al catálogo de cursos CCIE">
+    {% if perfil in ['asesor', 'contador'] %}
+    <div class="summary-divider"></div>
+    <a href="/facturacion" class="summary-stat" title="Ver estado de facturas">
+        <i class="bi bi-receipt"></i>
+        <div class="stat-info">
+            <span class="stat-info-label">{% if perfil == 'asesor' %}Facturas timbradas{% else %}Por timbrar{% endif %}</span>
+            <span class="stat-pill">{% if perfil == 'asesor' %}{{ datos.resumen.facturas_timbradas }}{% else %}{{ datos.resumen.facturas_pendientes }}{% endif %}</span>
+        </div>
+    </a>
+    {% endif %}
+
+    {% if perfil in ['asesor', 'cursos'] %}
+    <div class="summary-divider"></div>
+    <a href="/constancias" class="summary-stat" title="Ver constancias">
+        <i class="bi bi-award"></i>
+        <div class="stat-info">
+            <span class="stat-info-label">{% if perfil == 'asesor' %}Mis constancias{% else %}Constancias emitidas{% endif %}</span>
+            <span class="stat-pill">{{ datos.resumen.constancias_emitidas }}</span>
+        </div>
+    </a>
+    {% endif %}
+
+    {% if perfil in ['administrador', 'directivo', 'asesor', 'cursos'] %}
+    <div class="summary-divider"></div>
+    <a href="/cursos" class="summary-stat" title="Ver catálogo de cursos CCIE">
         <i class="bi bi-mortarboard"></i>
         <div class="stat-info">
             <span class="stat-info-label">Cursos en catálogo</span>
             <span class="stat-pill">{{ datos.resumen.cursos_catalogo }}</span>
         </div>
     </a>
-    {% else %}
-    <div class="summary-stat">
-        <i class="bi bi-mortarboard"></i>
-        <div class="stat-info">
-            <span class="stat-info-label">Cursos en catálogo</span>
-            <span class="stat-pill">{{ datos.resumen.cursos_catalogo }}</span>
-        </div>
-    </div>
     {% endif %}
 
-    {% if datos.usuario.perfil == 'administrador' %}
+    {% if perfil in ['administrador', 'directivo'] %}
     <div class="summary-divider"></div>
-
     <a href="/usuarios" class="summary-stat" title="Administrar usuarios y credenciales">
         <i class="bi bi-people"></i>
         <div class="stat-info">
@@ -426,7 +664,6 @@
     </a>
 
     <div class="summary-divider"></div>
-
     <a href="/papelera" class="summary-stat" title="Revisar prospectos en papelera">
         <i class="bi bi-trash3"></i>
         <div class="stat-info">
@@ -470,7 +707,6 @@
             </div>
 
             <div class="modal-body p-4">
-                <!-- Vista previa de la credencial -->
                 <div class="cred-modal-card mb-4">
                     <div class="cred-modal-left">
                         <div class="small fw-semibold opacity-75">CRM CCIE</div>
@@ -509,7 +745,6 @@
                     </div>
                 </div>
 
-                <!-- 3 Métodos para compartir -->
                 <div class="row g-2">
                     <div class="col-md-4">
                         <button type="button" class="share-option-btn" id="btnDescargarCredPng">
@@ -549,7 +784,7 @@
                     <span id="lblCopiarTextoCred">Copiar datos en texto</span>
                 </button>
                 <div class="d-flex gap-2">
-                    {% if datos.usuario.perfil == 'administrador' %}
+                    {% if perfil in ['administrador', 'directivo'] %}
                     <a href="/usuarios?editar={{ datos.usuario.id }}" class="btn btn-sm btn-light border rounded-3">
                         <i class="bi bi-pencil me-1"></i>Editar mis datos
                     </a>
@@ -566,14 +801,12 @@
 <script src="{{ url_for('static', filename='js/credencial_canvas.js') }}"></script>
 <script>
     (function () {
-        // 1. Aplicar ancho de barra de progreso de meta desde data-ancho
         const barra = document.getElementById('barraProgresoMeta');
         if (barra) {
             const pct = Number(barra.dataset.ancho || 0);
             barra.style.width = Math.max(0, Math.min(100, pct)) + '%';
         }
 
-        // 2. Botones rápidos de copiar teléfono / empresa / correo
         document.querySelectorAll('.copy-btn-inicio[data-copiar]').forEach(function (btn) {
             btn.addEventListener('click', function () {
                 const texto = this.dataset.copiar || '';
@@ -588,7 +821,6 @@
             });
         });
 
-        // 3. Modal y acciones de compartir credencial
         const datosCred = JSON.parse(document.getElementById('datosCredencialInicio').textContent || '{}');
         const modalCredEl = document.getElementById('modalCredencial');
         const modalCred = modalCredEl ? new bootstrap.Modal(modalCredEl) : null;
@@ -625,14 +857,12 @@
             });
         }
 
-        // 4. Gráfica de ingresos de los últimos 6 meses (Chart.js)
         const nodoJson = document.getElementById('datosInicioGrafica');
         const canvas = document.getElementById('graficaIngresosInicio');
         if (nodoJson && canvas && typeof Chart !== 'undefined') {
             const datosGrafica = JSON.parse(nodoJson.textContent);
             const meses = datosGrafica.meses || [];
             const ingresos = datosGrafica.ingresos || [];
-
             const colores = ingresos.map(function (_, idx) {
                 return idx === ingresos.length - 1 ? '#086B0C' : '#A8CCB2';
             });

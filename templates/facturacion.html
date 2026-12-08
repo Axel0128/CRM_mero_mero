@@ -20,14 +20,22 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
     <div>
         <h2 class="fw-bold mb-0 fs-4 text-dark">
-            <i class="bi bi-receipt-cutoff text-success me-2"></i>Control de Facturación (CFDI 4.0)
+            <i class="bi bi-receipt-cutoff text-success me-2"></i>
+            {% if user.perfil == 'asesor' %}Mis Facturas (Seguimiento CFDI){% else %}Control de Facturación (CFDI 4.0){% endif %}
         </h2>
-        <p class="text-muted small mb-0">Gestiona datos fiscales de ventas, carga archivos PDF/XML y envíalos al cliente.</p>
+        <p class="text-muted small mb-0">
+            {% if user.perfil == 'asesor' %}
+            Consulta si las facturas de tus clientes ya fueron timbradas y enviadas, descarga PDF/XML o solicita una factura.
+            {% else %}
+            Gestiona datos fiscales de ventas, carga archivos PDF/XML y envíalos al cliente.
+            {% endif %}
+        </p>
     </div>
-    <!-- data-bs-toggle y data-bs-target disparan #modalSolicitarFactura -->
+    {% if puede_solicitar_factura %}
     <button type="button" class="btn btn-success fw-semibold" data-bs-toggle="modal" data-bs-target="#modalSolicitarFactura">
         <i class="bi bi-plus-circle me-1"></i> Nueva Solicitud de Factura
     </button>
+    {% endif %}
 </div>
 
 <!-- Tarjeta contenedora de la bandeja de facturas -->
@@ -94,8 +102,8 @@
                         {% endif %}
                     </td>
                     <td class="text-end">
+                        {% if puede_timbrar_factura %}
                         <div class="d-inline-flex gap-1">
-                            <!-- Atributos data-*: id de factura, razón social y UUID actual para precargar el modal #modalTimbrarFactura -->
                             <button type="button"
                                     class="btn btn-sm btn-outline-primary"
                                     data-id="{{ f.id }}"
@@ -105,7 +113,6 @@
                                 <i class="bi bi-upload"></i> Cargar CFDI
                             </button>
                             {% if f.archivo_pdf %}
-                            <!-- Formulario POST para enviar el PDF y XML de la factura al correo del cliente -->
                             <form method="POST" action="/facturacion/enviar/{{ f.id }}" class="d-inline">
                                 <button type="submit" class="btn btn-sm btn-success" title="Enviar PDF y XML por correo">
                                     <i class="bi bi-send"></i> Enviar
@@ -113,6 +120,11 @@
                             </form>
                             {% endif %}
                         </div>
+                        {% else %}
+                        <span class="small text-muted">
+                            {% if f.enviada_cliente %}Enviada al cliente{% elif f.estatus == 'Timbrada' %}Lista (sin enviar){% else %}En proceso contable{% endif %}
+                        </span>
+                        {% endif %}
                     </td>
                 </tr>
                 {% else %}

@@ -45,7 +45,8 @@ class DatabaseManager:
                 host=self.host,
                 user=self.user,
                 password=self.password,
-                database=self.database
+                database=self.database,
+                autocommit=True
             )
             print("Conexión exitosa a la base de datos MySQL/MariaDB")
         except Error as e:

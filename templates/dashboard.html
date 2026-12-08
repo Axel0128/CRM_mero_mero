@@ -205,8 +205,12 @@
             <i class="bi bi-bar-chart-line"></i>
         </div>
         <div>
-            <h4 class="mb-0 fw-bold">Dashboard de Control</h4>
-            <p class="mb-0 texto-secundario small">Resumen general de la actividad comercial del equipo</p>
+            <h4 class="mb-0 fw-bold">
+                {% if user.perfil == 'asesor' %}Mi Dashboard Comercial{% elif user.perfil == 'contador' %}Dashboard Financiero{% else %}Dashboard de Control{% endif %}
+            </h4>
+            <p class="mb-0 texto-secundario small">
+                {% if user.perfil == 'asesor' %}Tus métricas personales de prospectos, ventas y avance hacia tu meta{% elif user.perfil == 'contador' %}Resumen general de ventas e ingresos mensuales del CRM{% else %}Resumen general de la actividad comercial del equipo{% endif %}
+            </p>
         </div>
     </div>
 
@@ -214,10 +218,12 @@
         <a href="/dashboard" class="btn btn-sm btn-light border rounded-3 px-3 d-flex align-items-center gap-1">
             <i class="bi bi-arrow-clockwise"></i> Actualizar
         </a>
+        {% if puede_editar_meta %}
         <button type="button" class="btn btn-sm btn-principal px-3 d-flex align-items-center gap-2"
                 data-bs-toggle="modal" data-bs-target="#modalMetaGeneral">
             <i class="bi bi-bullseye"></i> Definir Meta General
         </button>
+        {% endif %}
     </div>
 </div>
 
@@ -616,6 +622,7 @@
             </div>
         </div>
 
+        {% if user.perfil in ['administrador', 'directivo'] %}
         <div class="col-6 col-md-3">
             <a href="/papelera" class="text-decoration-none">
                 <div class="p-2 px-3 rounded-3 d-flex align-items-center gap-3" style="background-color: var(--rojo-pastel);">
@@ -629,6 +636,7 @@
                 </div>
             </a>
         </div>
+        {% endif %}
     </div>
 </div>
 {% endblock %}

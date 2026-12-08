@@ -131,23 +131,27 @@
                     <label for="usuario-rol">Rol / Perfil *</label>
                     <select name="perfil" id="usuario-rol" required>
                         <option value="asesor" selected>Asesor</option>
-                        <option value="directivo">Directivo</option>
-                        <option value="administrador">Administrador</option>
+                        <option value="directivo">Directivo (Producción total)</option>
+                        <option value="contador">Contador (Facturación y Finanzas)</option>
+                        <option value="cursos">Cursos (Catálogo y Constancias)</option>
+                        <option value="administrador">Administrador (Sandbox / Producción)</option>
                     </select>
                 </div>
             </div>
 
             <div id="aviso-propia-cuenta" class="alert alert-light border py-2 px-3 small mb-0 d-none">
                 <i class="bi bi-shield-check text-success me-1"></i>
-                Estás editando tu propia cuenta de Administrador. Tu rol se mantiene protegido.
+                Estás editando tu propia cuenta activa. Tu rol se mantiene protegido.
             </div>
 
             <div class="permissions-preview">
-                <span class="perm-title">Permisos incluidos según rol en el CRM</span>
+                <span class="perm-title">Permisos incluidos por rol en el CRM</span>
                 <ul class="perm-list">
-                    <li><strong>Asesor:</strong> Gestiona sus prospectos, seguimientos, clientes y ventas.</li>
-                    <li><strong>Directivo:</strong> Acceso a prospectos, clientes, ventas, clasificaciones y dashboard global.</li>
-                    <li><strong>Administrador:</strong> Control total, cursos, metas, usuarios/credenciales y papelera.</li>
+                    <li><strong>Directivo:</strong> Edición total en producción (todo se refleja en el sistema real).</li>
+                    <li><strong>Administrador:</strong> Acceso total con switch entre <em>Modo Pruebas (Sandbox)</em> aislado y <em>Producción real</em>.</li>
+                    <li><strong>Asesor:</strong> Sus prospectos, clientes, clasificaciones, ventas, estatus de constancias/facturas, cursos (lectura) y Mi Dashboard.</li>
+                    <li><strong>Contador:</strong> Facturación CFDI completa, consulta/CSV de ventas, clientes fiscales (solo lectura) y Dashboard financiero.</li>
+                    <li><strong>Cursos:</strong> Gestión y edición completa de cursos, emisión/envío de constancias, alumnos y calendario.</li>
                 </ul>
             </div>
 
@@ -172,9 +176,11 @@
             <span class="filter-label">Filtrar por rol:</span>
             <div class="filter-pills">
                 <button type="button" class="filter-btn active" data-filtro-rol="Todos">Todos</button>
-                <button type="button" class="filter-btn" data-filtro-rol="administrador">Administrador</button>
                 <button type="button" class="filter-btn" data-filtro-rol="directivo">Directivo</button>
                 <button type="button" class="filter-btn" data-filtro-rol="asesor">Asesor</button>
+                <button type="button" class="filter-btn" data-filtro-rol="contador">Contador</button>
+                <button type="button" class="filter-btn" data-filtro-rol="cursos">Cursos</button>
+                <button type="button" class="filter-btn" data-filtro-rol="administrador">Administrador</button>
             </div>
         </div>
 

@@ -20,14 +20,22 @@
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
     <div>
         <h2 class="fw-bold mb-0 fs-4 text-dark">
-            <i class="bi bi-award-fill text-success me-2"></i>Emisión y Envío de Constancias
+            <i class="bi bi-award-fill text-success me-2"></i>
+            {% if user.perfil == 'asesor' %}Mis Constancias (Seguimiento){% else %}Emisión y Envío de Constancias{% endif %}
         </h2>
-        <p class="text-muted small mb-0">Genera constancias PDF con folio y código QR y envíalas directo al correo del alumno.</p>
+        <p class="text-muted small mb-0">
+            {% if user.perfil == 'asesor' %}
+            Consulta las constancias de tus alumnos, verifica si ya fueron enviadas por correo y descarga el PDF.
+            {% else %}
+            Genera constancias PDF con folio y código QR y envíalas directo al correo del alumno.
+            {% endif %}
+        </p>
     </div>
-    <!-- data-bs-toggle y data-bs-target abren el modal #modalNuevaConstancia -->
+    {% if puede_gestionar_constancias %}
     <button type="button" class="btn btn-success fw-semibold" data-bs-toggle="modal" data-bs-target="#modalNuevaConstancia">
         <i class="bi bi-file-earmark-plus me-1"></i> Emitir Constancia
     </button>
+    {% endif %}
 </div>
 
 <!-- Tarjeta con la tabla de constancias emitidas -->
@@ -87,12 +95,13 @@
                                 <i class="bi bi-file-earmark-pdf"></i> PDF
                             </a>
 
-                            <!-- Formulario POST para enviar la constancia PDF por correo al alumno (con.id) -->
+                            {% if puede_gestionar_constancias %}
                             <form method="POST" action="/constancias/enviar/{{ con.id }}" class="d-inline">
                                 <button type="submit" class="btn btn-sm btn-success" title="Enviar por correo desde el CRM">
                                     <i class="bi bi-send"></i> Enviar Correo
                                 </button>
                             </form>
+                            {% endif %}
 
                             {# Si el alumno tiene teléfono (con.cliente_telefono), normaliza a 52 + 10 dígitos para WhatsApp #}
                             {% if con.cliente_telefono %}
@@ -110,7 +119,11 @@
                 {% else %}
                 <tr>
                     <td colspan="7" class="text-center py-5 text-muted">
+                        {% if puede_gestionar_constancias %}
                         Aún no se han emitido constancias. Haz clic en <strong>Emitir Constancia</strong> para generar la primera.
+                        {% else %}
+                        Aún no hay constancias emitidas para tus alumnos.
+                        {% endif %}
                     </td>
                 </tr>
                 {% endfor %}
@@ -118,9 +131,46 @@
         </table>
     </div>
 </div>
+
+{% if not puede_gestionar_constancias and ventas_pendientes %}
+<div class="card border-0 shadow-sm rounded-4 overflow-hidden mt-3">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <span class="fw-bold text-dark">
+            <i class="bi bi-hourglass-split text-warning me-1"></i>
+            Inscripciones de tus alumnos pendientes de constancia ({{ ventas_pendientes|length }})
+        </span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light small text-muted">
+                <tr>
+                    <th>Alumno</th>
+                    <th>Programa / Curso</th>
+                    <th>Fecha de inscripción</th>
+                    <th>Estatus</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for v in ventas_pendientes %}
+                <tr>
+                    <td>
+                        <div class="fw-bold text-dark">{{ v.cliente_nombre }}</div>
+                        <small class="text-muted">{{ v.numero_alumno }}</small>
+                    </td>
+                    <td class="fw-semibold">{{ v.curso_nombre }}</td>
+                    <td class="small text-muted">{{ v.fecha_venta_fmt }}</td>
+                    <td><span class="badge bg-secondary-subtle text-secondary">Pendiente por emitir (Cursos)</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block modals %}
+{% if puede_gestionar_constancias %}
 <!-- Modal para generar una nueva constancia en PDF -->
 <div class="modal fade" id="modalNuevaConstancia" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -201,13 +251,14 @@
         </div>
     </div>
 </div>
+{% endif %}
 {% endblock %}
 
 {% block extra_scripts %}
 <script>
-    // Autocompleta los campos de cliente, curso, horas y venta_id usando los atributos data-* de la opción seleccionada en #selVentaConstancia
     function autocompletarDesdeVenta() {
         const sel = document.getElementById('selVentaConstancia');
+        if (!sel) return;
         const opt = sel.options[sel.selectedIndex];
         if (!opt || !opt.value) {
             document.getElementById('con-venta-id').value = '';
@@ -219,12 +270,14 @@
         document.getElementById('con-horas').value = opt.dataset.horas || '';
     }
 
-    // Al elegir un curso manualmente, rellena la duración curricular desde data-duracion si el campo #con-horas está vacío
-    document.getElementById('con-curso-id').addEventListener('change', function () {
-        const opt = this.options[this.selectedIndex];
-        if (opt && opt.dataset.duracion && !document.getElementById('con-horas').value) {
-            document.getElementById('con-horas').value = opt.dataset.duracion;
-        }
-    });
+    const selCursoCon = document.getElementById('con-curso-id');
+    if (selCursoCon) {
+        selCursoCon.addEventListener('change', function () {
+            const opt = this.options[this.selectedIndex];
+            if (opt && opt.dataset.duracion && !document.getElementById('con-horas').value) {
+                document.getElementById('con-horas').value = opt.dataset.duracion;
+            }
+        });
+    }
 </script>
 {% endblock %}
