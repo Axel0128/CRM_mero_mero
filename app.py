@@ -34,6 +34,7 @@ app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 app.secret_key = os.environ.get("CRM_SECRET_KEY") or SECRET_KEY
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = bool(os.environ.get("CRM_SECRET_KEY"))
 
 # Cada arranque del servidor genera un identificador único que invalida cookies de sesiones anteriores
 if os.environ.get("CRM_BOOT_ID"):
